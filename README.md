@@ -1,0 +1,60 @@
+# thinkpad-inference
+
+Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and making it faster one change at a time.
+
+- Why and where this is going: [PLAN.md](PLAN.md)
+- What has been done and found so far, newest first: [LOG.md](LOG.md)
+
+## Machine
+
+| | |
+|---|---|
+| Host | `<thinkpad-host>` (Tailscale `<thinkpad-ip>`), Ubuntu 26.04 |
+| CPU | Ryzen 5 4600U, 6 cores / 12 threads, AVX2 |
+| RAM | 14 GB usable, 4 GB swap |
+| Disks | two 238.5 GB NVMe SSDs. `nvme1n1`: Ubuntu root 87.9 GB + unmounted NTFS "Second drive" 149.5 GB. `nvme0n1`: Windows |
+
+## Layout (`~/gpt-oss` on the ThinkPad)
+
+| Path | What | In git |
+|---|---|---|
+| `start.sh`, `stop.sh` | start/stop `llama-server` on the Tailscale address, port 8080 | yes |
+| `bench.py` | three fixed prompts, appends tokens/sec to `bench.csv` | yes |
+| `bench.csv` | every benchmark row ever recorded | yes |
+| `build.sh` | builds llama.cpp from source with native CPU flags | yes |
+| `llama-b12554/` | prebuilt llama.cpp (CPU), the baseline binary | no |
+| `src/`, `build/` | llama.cpp source at tag `b12554` and the native build | no |
+| `models/` | GGUF files | no |
+
+## Rebuild from scratch
+
+```bash
+mkdir -p models
+# prebuilt llama.cpp
+curl -sL https://github.com/ggml-org/llama.cpp/releases/download/b12554/llama-b12554-bin-ubuntu-x64.tar.gz | tar xz
+# model, 11.6 GB
+curl -L -C - -o models/gpt-oss-20b-Q4_K_M.gguf https://huggingface.co/unsloth/gpt-oss-20b-GGUF/resolve/main/gpt-oss-20b-Q4_K_M.gguf
+./build.sh        # optional native build (needs gcc, uv)
+```
+
+## Daily use
+
+```bash
+./start.sh                               # defaults: BIN=prebuilt THREADS=6 CTX=4096
+BIN=source THREADS=12 ./start.sh         # one changed setting per experiment
+./bench.py <label>                       # e.g. ./bench.py baseline-prebuilt-t6
+./stop.sh
+tail -f server.log
+```
+
+From another machine on the tailnet:
+
+```bash
+curl http://<thinkpad-ip>:8080/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\":\"gpt-oss-20b\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]}"
+```
+
+## Rules for experiments
+
+1. Change one thing, run `./bench.py <label>`, write the result and what you learned in `LOG.md`.
+2. A speed number only counts alongside a quality check (the fixed question set, still to be built).
+3. The hardware is fixed. No upgrades.

@@ -1,0 +1,60 @@
+# Plan
+
+## Motivation
+Near-frontier open-weight models are free to download. Getting them to run at all on basic hardware, by
+engineering around the limits, is the interesting part. The laptop is a fixed target to improve day after day.
+Speed and a little output quality are things to trade and optimise; the hardware is not.
+
+## Goal
+Run DeepSeek V4 Flash (about 284B parameters, about 13B active per token, 81-162 GB as GGUF) on this ThinkPad
+at a usable speed, and learn what it takes. "A couple of tokens per second" is the stretch target.
+
+## The physics (estimates until measured)
+- Each generated token reads every *active* weight once. Total model size matters less than active size.
+- Three limits on this machine: 14 GB RAM, RAM read speed, SSD read speed.
+- If everything a token needs is in RAM, speed is bounded by RAM read speed (a few tokens/sec for these models).
+- If it is not, the token waits on the SSD, which is 10-20x slower.
+- For a mixture-of-experts model larger than RAM, speed is decided by the cache hit rate: how often the experts
+  a token needs are already in RAM. That depends on how skewed expert usage is (a few experts doing most of the
+  work = high hit rate; even usage = low hit rate).
+
+| Model | Params (total / active) | File | vs 14 GB RAM |
+|---|---|---|---|
+| gpt-oss-20b | 21B / 3.6B | 11.6 GB | fits |
+| gpt-oss-120b | 117B / 5.1B | about 63 GB | 4.5x RAM |
+| DeepSeek V4 Flash | 284B / 13B | 81 GB and up | 6x RAM and up |
+
+## Roadmap
+| When | Model | Work |
+|---|---|---|
+| Days 1-2 | gpt-oss-20b | Baseline. Machine limits (RAM and SSD read speed). Profiling tools. RAM-capped runs (cgroup limit) to imitate a model that does not fit |
+| Rest of week 1 | gpt-oss-120b | Naive run. What sits in RAM vs SSD. Expert usage and skew |
+| Week 2 | gpt-oss-120b | One optimisation at a time, each measured against the baseline |
+| Weeks 3-4 | DeepSeek V4 Flash | Apply what worked |
+
+## Levers to try
+System and runtime:
+- Platform profile `performance` (currently `low-power`, max 2.1 GHz reported)
+- Thread count (6 physical cores vs 12 threads)
+- Native build vs prebuilt
+- Radeon integrated GPU through Vulkan (stretches "CPU only"; decide before trying)
+
+Bigger-than-RAM, mixture-of-experts specific:
+- Expert profiling: which experts fire, how skewed, per kind of prompt
+- Pinning: lock always-used weights and the hottest experts in RAM
+- Read path: large explicit reads instead of page-fault loading from a memory-mapped file
+- File layout: reorder the GGUF so experts used together sit together
+- Prefetch: predict the next layers experts and start reading early
+- Harder quantisation for rarely-used experts
+
+Prior art to read first: llama.cpp mmap/mlock behaviour, AirLLM (layer-by-layer loading), antirez DS4 engine.
+
+## Still to decide or build
+- A small fixed, graded question set, so results read "X tokens/sec at Y quality"
+- Whether mainline llama.cpp loads DeepSeek V4 Flash or a fork is needed (sources disagree)
+- Storage: mount the 149.5 GB "Second drive" partition for models (needs sudo); reformat to ext4 later if its contents can go
+- Where the git remote lives
+
+## Writing
+Weekly posts on Twitter, milestones on LinkedIn, articles if something clicks. Lead with measured numbers and
+method. Negative results count.

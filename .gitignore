@@ -1,0 +1,7 @@
+# large or rebuildable: models, llama.cpp binaries, source and build trees
+models/
+llama-b*/
+src/
+build/
+*.log
+server.conf
