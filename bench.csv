@@ -1,0 +1,4 @@
+time,label,prompt,prompt_tokens,prompt_tok_s,gen_tokens,gen_tok_s,wall_s,profile,governor,conf
+2026-11-20 05:25:41,provisional-prebuilt-t6,short,79,12.76,48,8.42,11.9,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=
+2026-11-20 05:26:01,provisional-prebuilt-t6,reason,95,32.9,200,11.44,20.3,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=
+2026-11-20 05:26:32,provisional-prebuilt-t6,long,80,36.68,300,10.49,30.7,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=

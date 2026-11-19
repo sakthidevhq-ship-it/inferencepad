@@ -5,3 +5,6 @@ src/
 build/
 *.log
 server.conf
+fetch.log
+*.part
+tools/memcheck

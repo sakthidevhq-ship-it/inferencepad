@@ -2,6 +2,36 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-20 (later): first run, and a RAM fault
+
+Done
+- gpt-oss-20b answers questions through `llama-server` ("The capital of France is Paris.").
+- Provisional baseline, prebuilt binary, 6 threads, `low-power` profile: about 8-11 tokens/sec generation,
+  13-37 tokens/sec prompt processing (`bench.csv`, label `provisional-prebuilt-t6`).
+- Wrote `tools/cachecheck.py`, `tools/memcheck.c`, `tools/fetch-direct.sh`.
+
+Found: the ThinkPad has faulty RAM
+- `sha256sum` of the unchanged model file gave a different answer on each run, and none matched Hugging Face.
+- Reading the file straight from the SSD (`O_DIRECT`) is stable. Reading it through the RAM page cache is not:
+  `tools/cachecheck.py` finds about 19 bad 4K pages out of 2.8 million, the same pages on every pass.
+- Signature: always bit 6 of the byte at offset 0x28 within a 64-byte line, flipping either way, in a handful
+  of 16 KB clusters. That is a memory fault, not a disk or download fault.
+- `tools/memcheck.c` (uniform patterns over 11 GB) found nothing, so the fault is data-dependent or sits in
+  pages that test did not get.
+- The first download is also wrong on disk (direct-read sha256 `55df2caf...` vs expected `c2753664...`),
+  because it passed through the page cache on its way to the SSD.
+
+Consequences
+- Any file written on this machine can be silently corrupted, not just models.
+- Model weights in RAM carry a few flipped bits. Speed numbers are still valid; quality comparisons are not
+  trustworthy until this is fixed.
+
+Next
+- Re-download with direct writes (`tools/fetch-direct.sh`), verify, replace the bad file.
+- With sudo: find the physical addresses of the bad pages and exclude them at boot (`memmap=` in GRUB), or
+  run memtest86+ from the boot menu to confirm and locate the faulty module.
+- Then rerun the baseline for real.
+
 ## 2026-11-20
 
 Done
