@@ -2,3 +2,6 @@ time,label,prompt,prompt_tokens,prompt_tok_s,gen_tokens,gen_tok_s,wall_s,profile
 2026-11-20 05:25:41,provisional-prebuilt-t6,short,79,12.76,48,8.42,11.9,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=
 2026-11-20 05:26:01,provisional-prebuilt-t6,reason,95,32.9,200,11.44,20.3,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=
 2026-11-20 05:26:32,provisional-prebuilt-t6,long,80,36.68,300,10.49,30.7,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=
+2026-11-20 06:12:47,baseline-prebuilt-t6,short,79,4.83,48,10.97,20.9,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=
+2026-11-20 06:13:05,baseline-prebuilt-t6,reason,95,36.93,174,11.81,17.6,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=
+2026-11-20 06:13:36,baseline-prebuilt-t6,long,80,37.44,300,10.14,31.7,performance,schedutil,BIN=prebuilt THREADS=6 CTX=4096 MODEL=models/gpt-oss-20b-Q4_K_M.gguf EXTRA=

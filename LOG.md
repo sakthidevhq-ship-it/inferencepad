@@ -2,6 +2,39 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-20 (end of day): RAM fault fixed, real baseline
+
+Done
+- Added `memmap=128M$0x3ea000000` to the normal Ubuntu boot entries (`tools/apply-memmap.py`; backups at
+  `/etc/default/grub.bak-ramfix` and `/boot/grub/grub.cfg.bak-ramfix`). Recovery entries and Windows untouched.
+- Rebooted. Kernel log shows `[mem 0x3ea000000-0x3f1ffffff] device reserved`.
+- Re-downloaded the model with direct writes; sha256 matches Hugging Face (`c2753664...`).
+- After the fix: three cached-read checksums all match, and `tools/cachecheck.py` finds 0 bad pages in 4 passes.
+- Kept the first download as `models/gpt-oss-20b-Q4_K_M.corrupt.gguf` for the bit-flip experiment.
+
+Baseline (`bench.csv`, label `baseline-prebuilt-t6`): prebuilt b12554, 6 threads, 4096 context
+- Generation: 10.1-11.8 tokens/sec.
+- Prompt processing: about 37 tokens/sec warm; 4.8 on the first request while the model pages in.
+- The platform profile read `performance` after the reboot (it was `low-power` before), yet generation speed
+  is the same as the provisional run. So the profile is not the easy win I guessed, or it is not what limits
+  the CPU. To check properly.
+
+Damage in the corrupt file (`corrupt-diff.txt`, from `tools/diffgguf.py`)
+- 54 flipped bits, every one bit 6 of byte 0x28 in its 64-byte line. All in the last layer, block 23:
+  - `blk.23.ffn_gate_exps.weight`, expert 12 of 32: 13 bits
+  - `blk.23.ffn_up_exps.weight`, expert 2: 14 bits; expert 3: 27 bits
+- Each expert is 4.4 MB in these tensors (MXFP4, ggml type 39).
+
+Still open
+- memtest86+ from the boot menu (needs someone at the laptop) to confirm the fault and see whether more bad
+  regions exist outside the 128 MB that is now excluded.
+- Windows still uses the faulty region.
+
+Next
+- Measure RAM read speed and SSD read speed.
+- Thread count sweep, native build vs prebuilt.
+- Mount "Second drive" and download gpt-oss-120b with `tools/fetch-direct.sh`.
+
 ## 2026-11-20 (later still): bad RAM located
 
 - `sudo tools/badpages.py <file>` maps each corrupting page to its physical address.

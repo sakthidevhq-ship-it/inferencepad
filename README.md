@@ -11,7 +11,7 @@ Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and makin
 |---|---|
 | Host | `<thinkpad-host>` (Tailscale `<thinkpad-ip>`), Ubuntu 26.04 |
 | CPU | Ryzen 5 4600U, 6 cores / 12 threads, AVX2 |
-| RAM | 14 GB usable, 4 GB swap |
+| RAM | 2 x 8 GB DDR4 at 2400 MT/s, 14 GB usable, 4 GB swap. 128 MB at `0x3ea000000` is excluded at boot because of a hardware fault (LOG.md, 2026-11-20) |
 | Disks | two 238.5 GB NVMe SSDs. `nvme1n1`: Ubuntu root 87.9 GB + unmounted NTFS "Second drive" 149.5 GB. `nvme0n1`: Windows |
 
 ## Layout (`~/gpt-oss` on the ThinkPad)
@@ -25,6 +25,7 @@ Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and makin
 | `llama-b12554/` | prebuilt llama.cpp (CPU), the baseline binary | no |
 | `src/`, `build/` | llama.cpp source at tag `b12554` and the native build | no |
 | `models/` | GGUF files | no |
+| `tools/` | RAM fault diagnostics (`cachecheck.py`, `badpages.py`, `memcheck.c`), `fetch-direct.sh` (verified download), `diffgguf.py` (diff two GGUFs by tensor), `apply-memmap.py` | yes |
 
 ## Rebuild from scratch
 
