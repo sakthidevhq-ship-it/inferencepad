@@ -2,6 +2,17 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-20 (later still): bad RAM located
+
+- `sudo tools/badpages.py <file>` maps each corrupting page to its physical address.
+- 20 bad 4K pages in 5 clusters of 16 KB, all between `0x3ed250000` and `0x3effcffff` (a 46 MB window near
+  15.7 GiB), all flipping bit 326 of the 64-byte line. Same frames on every pass.
+- Memory: 2 x 8 GB DDR4 at 2400 MT/s, mismatched. Channel A is an unbranded `V01D4S88GB1G81G82400`, channel B
+  a Samsung `M471A1G44AB0-CWE` (a 3200 part running at 2400). Machine is a ThinkPad E15 Gen 2.
+- memtest86+ 8.00 is installed and already in the GRUB menu ("Memory test (mt86+x64)").
+- Proposed fix, waiting for approval: add `memmap=128M$0x3ea000000` to `GRUB_CMDLINE_LINUX_DEFAULT`
+  (excludes `0x3ea000000-0x3f1ffffff`), then reboot and rerun `badpages.py`.
+
 ## 2026-11-20 (later): first run, and a RAM fault
 
 Done
