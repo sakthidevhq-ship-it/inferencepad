@@ -33,8 +33,8 @@ Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and makin
 mkdir -p models
 # prebuilt llama.cpp
 curl -sL https://github.com/ggml-org/llama.cpp/releases/download/b12554/llama-b12554-bin-ubuntu-x64.tar.gz | tar xz
-# model, 11.6 GB
-curl -L -C - -o models/gpt-oss-20b-Q4_K_M.gguf https://huggingface.co/unsloth/gpt-oss-20b-GGUF/resolve/main/gpt-oss-20b-Q4_K_M.gguf
+# model, 11.6 GB, written with direct I/O and checksum-verified
+tools/fetch-direct.sh https://huggingface.co/unsloth/gpt-oss-20b-GGUF/resolve/main/gpt-oss-20b-Q4_K_M.gguf models/gpt-oss-20b-Q4_K_M.gguf c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f
 ./build.sh        # optional native build (needs gcc, uv)
 ```
 
