@@ -58,3 +58,20 @@ Prior art to read first: llama.cpp mmap/mlock behaviour, AirLLM (layer-by-layer 
 ## Writing
 Weekly posts on Twitter, milestones on LinkedIn, articles if something clicks. Lead with measured numbers and
 method. Negative results count.
+
+## Come back to: break the model on purpose
+Flip bits in the weights deliberately and measure how the output changes. The faulty RAM did this by accident
+(see LOG.md, 2026-11-20) and the model still answered correctly.
+
+Kept for this:
+- `models/gpt-oss-20b-Q4_K_M.corrupt.gguf`: the first download, with permanent bit flips on disk
+  (direct-read sha256 `55df2caf...`). The clean file is sha256 `c2753664...`.
+- Fault signature: bit 326 of a 64-byte line (byte 0x28, bit 6, value 0x40), flipping both ways. Physical
+  clusters at `0x3ed250000`, `0x3ed8d8000`, `0x3edec0000`, `0x3ef74c000`, `0x3effcc000` (16 KB each).
+
+To do:
+- Diff clean vs corrupt for the exact flipped bits, and map each file offset to its tensor (layer, expert).
+- Same prompts and seed on both files: do outputs differ?
+- Controlled flips in a copy: high vs low bit; expert vs attention vs router vs embedding weights.
+- Dose-response: 1, 10, 100, 1000 random flips. Where does quality degrade, where does it collapse?
+- Does a flip in a rarely-used expert matter less than one in a hot expert?
