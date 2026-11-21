@@ -2,6 +2,31 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-22: how llama-server holds the weights (it is not a plain memory-map)
+
+Question: is the whole file pulled into RAM at load, and where do the weights live?
+
+Measured with `tools/loadcheck.sh`, `tools/smaps.py`, `tools/memrun.sh` (prebuilt b12554, 6 threads).
+
+Default settings:
+- llama.cpp "repacks" the expert weights: all 72 MXFP4 tensors (9,833 MiB) are copied into the server's own private memory in a rearranged layout (`CPU_REPACK` buffer). Only 977 MiB (attention, embeddings, output matrix) is used straight from the mapped file.
+- So the server holds a ~10 GB private copy, and the file's pages are also in the page cache while it loads. Together that is more than 14 GB.
+- Result: the machine swaps. After load, about 3 GB of the private copy was already in swap; after two requests 2 GB of swap was in use and free RAM was under 200 MB.
+- First request after load: prompt at 10-12 tok/s instead of ~37, because parts of the private copy are being pulled back from swap.
+
+With `--no-repack`:
+- The whole 11,074 MiB file is mapped and fully in RAM right after load (so yes: with plain mmap the whole file is read at load, not on first use).
+- No private copy (about 200 MiB of private memory in total), no swap, 1.9 GB free RAM.
+- Generation: 12.0 / 12.2 tok/s vs 11.3 / 12.2 with repack. Prompt: 24.7 / 33.4 vs 10.0 / 39.8.
+- Two requests each, not a benchmark. To do: run `bench.py` for both, several times.
+
+What this changes:
+- The baseline `baseline-prebuilt-t6` was measured with repack on, on a machine that was swapping.
+- Private (repacked) memory can only be pushed out to swap; mapped file pages can simply be dropped and re-read. For bigger-than-RAM models repack is almost certainly the wrong mode, so RAM-capped experiments should use `--no-repack`.
+- Corrects what I said earlier ("weights are never copied").
+
+Also added: `tools/ggufmap.py` (what is in the file, by tensor kind). 87% of the file is expert weights; one generated token reads about 2.3 GB (4 of 32 experts per layer, plus attention and the output matrix).
+
 ## 2026-11-20 (end of day): RAM fault fixed, real baseline
 
 Done
