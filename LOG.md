@@ -2,6 +2,20 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-22 (rescan): bad RAM mapped again, 53 clusters just below the excluded range
+
+`sudo tools/badpages.py models/gpt-oss-20b-Q4_K_M.gguf 2`, full output in `badpages-2026-11-22.txt`.
+
+- 210 bad 4K pages in **53 clusters** (20 Nov: 20 pages in 5 clusters). 51 clusters are 4 pages (16 KB), 2 are 3 pages. 207 of 210 pages failed in both passes.
+- All between `0x3dac70000` and `0x3e9e83000` (15.42 to 15.65 GiB). None inside the excluded range `0x3ea000000-0x3f1ffffff`, which starts right above.
+- Always bit 6 of a byte, at one of three byte positions in the 64-byte line: `0x28` (26 clusters, the one seen on 20 Nov), `0x20` (14), `0x30` (13).
+- Median gap between clusters 2.9 MB.
+
+Reading: one faulty zone from about 15.4 GiB upward, of which the 20 Nov scan caught only the top part. With that part excluded, the file's pages now land in the part below it.
+Limits: the scan only tests RAM the model file happens to occupy (11.6 of 14.4 GB), so the lower edge at 15.42 GiB is "lowest seen", not proven. Above `0x3f2000000` is untested too.
+
+Options: (a) memtest86+ for a full map, (b) widen the exclusion downward as a stopgap, e.g. `0x3d0000000-0x3f7ffffff` (640 MB). Neither done yet.
+
 ## 2026-11-22 (after the panic): bad RAM is back, 10x worse, outside the excluded region
 
 Found while verifying the model after the crash. The exclusion `memmap=128M$0x3ea000000` is still active (kernel log confirms the range is reserved).
