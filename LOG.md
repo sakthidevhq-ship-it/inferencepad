@@ -2,6 +2,23 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-22 (memtest and CPU tests): the "bad" RAM holds data fine when the CPU writes it
+
+- memtest86+ (user ran it from the boot menu): PASS banner after the first pass, 0 errors, 15.2 GB tested. 15.2 GB is all usable RAM (16 GB minus graphics and firmware), so it included the range Linux excludes.
+- `tools/devmemtest.py` (root, via `/dev/mem`, only inside the excluded range): wrote model bytes, inverted model bytes, 00, FF, AA, 55 into the 210 known-bad pages and 210 control pages, 3 rounds, read back at 0 s, 2 s, 20 s, cached and uncached mappings. **0 mismatches.** Output: `devmemtest-2026-11-22.txt`.
+- `tools/devmemfill.py`: filled the whole excluded 640 MB with model bytes (each known-bad page holding the bytes it had when it was caught), reread at 0, 30, 150, 270 s; then the same inverted. **0 mismatching pages.** Output: `devmemfill-2026-11-22.txt`.
+
+So the memory cells in the "bad" zone store CPU-written data correctly, including the exact data that was seen corrupted. The 20 Nov `memcheck.c` run (CPU-written, found nothing) fits too.
+
+What is established: corruption was seen only in page-cache pages, i.e. pages Linux manages and the SSD fills, and only at physical addresses 15.42 to 15.75 GiB. It persisted across passes because the page cache keeps the already-wrong copy.
+
+Open explanations, none proven:
+1. The SSD-to-RAM transfer goes wrong for those addresses (the SSD is the ESSENCORE drive that also dropped off the bus and caused the panic).
+2. Something else writes into that memory while Linux uses it (another device), which would not happen while it is excluded.
+3. A RAM fault that needs conditions these tests lack (heat, load, overall memory activity).
+
+Experiment that would separate them (not run, needs a boot without the exclusion): with the zone back in use, fill RAM three ways and scan each: from the ESSENCORE SSD, from the other SSD (read-only), and from a CPU-written RAM disk.
+
 ## 2026-11-22 (fix 2): exclusion widened to 640 MB, rescan clean over 86% of usable RAM
 
 - Boot setting changed from `memmap=128M$0x3ea000000` to `memmap=640M$0x3d0000000` with `tools/set-memmap.py` (replaces the old value, keeps the previous files as `.bak-prev`; untouched originals still in `.bak-ramfix`). Recovery, memtest and Windows entries unchanged.

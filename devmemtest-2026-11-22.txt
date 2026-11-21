@@ -1,0 +1,14 @@
+== cached mapping: 210 known-bad pages, 210 control pages nearby
+  model bytes            3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  model bytes inverted   3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  all 00                 3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  all FF                 3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  AA                     3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  55                     3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+== uncached mapping (O_SYNC): 210 known-bad pages, 210 control pages nearby
+  model bytes            3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  model bytes inverted   3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  all 00                 3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  all FF                 3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  AA                     3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 
+  55                     3 rounds x 3 reads: bad-page mismatches 0, control mismatches 0, flipped bits 0 

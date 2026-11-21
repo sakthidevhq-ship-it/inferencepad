@@ -1,0 +1,10 @@
+round 1 (model bytes): wrote 640 MB in 0.1 s
+  read back at once          mismatching pages: 0 (of which previously known-bad: 0) 
+  after 30 s more            mismatching pages: 0 (of which previously known-bad: 0) 
+  after 120 s more           mismatching pages: 0 (of which previously known-bad: 0) 
+  after 120 s more           mismatching pages: 0 (of which previously known-bad: 0) 
+round 2 (inverted): wrote 640 MB in 37.5 s
+  read back at once          mismatching pages: 0 (of which previously known-bad: 0) 
+  after 30 s more            mismatching pages: 0 (of which previously known-bad: 0) 
+  after 120 s more           mismatching pages: 0 (of which previously known-bad: 0) 
+  after 120 s more           mismatching pages: 0 (of which previously known-bad: 0) 
