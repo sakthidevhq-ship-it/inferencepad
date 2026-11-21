@@ -75,3 +75,26 @@ To do:
 - Controlled flips in a copy: high vs low bit; expert vs attention vs router vs embedding weights.
 - Dose-response: 1, 10, 100, 1000 random flips. Where does quality degrade, where does it collapse?
 - Does a flip in a rarely-used expert matter less than one in a hot expert?
+
+## 20b worklist
+
+Everything here runs on gpt-oss-20b. In order; each step feeds the next.
+
+| # | Implement | Learn |
+| - | --------- | ----- |
+| 1 | Measure RAM read speed and SSD read speed (sequential, and random at 4 KB / 1 MB) | The two ceilings of this machine. Does "RAM speed / active bytes per token" predict the measured 11 tokens/sec? |
+| 2 | Thread sweep (1 to 12), then native build vs prebuilt, all through `bench.py` | Cores vs hyperthreads. Whether generation is limited by the CPU or by RAM speed. Why the power profile changed nothing |
+| 3 | `tools/ggufmap.py`: list every tensor with size and kind (embeddings, attention, router, experts) | What is actually in the 11.6 GB. How much every token needs vs how much is experts. What `Q4_K_M` means and why all quants are the same size |
+| 4 | Residency map: which parts of the file are in RAM, per tensor, at load, after one prompt, after many | Memory-mapping and the page cache. Cold vs warm start. What "loading a model" really is |
+| 5 | Profile one generation run (`perf`): where the time goes | Which code is hot. Why prompt processing is 37 tokens/sec and generation is 11 |
+| 6 | Patch llama.cpp to log which experts the router picks, per layer, per token | The key number: how skewed expert usage is, and whether it changes with the kind of prompt |
+| 7 | Graded question set (20-30 questions) with a scoring script | How to tell if a change hurt quality. How repeatable outputs are at fixed seed |
+| 8 | RAM-capped runs: limit the server to 8, 6, 4 GB and benchmark each | What bigger-than-RAM looks like: speed vs RAM curve, where it falls off a cliff, how much the SSD is read per token |
+| 9 | Under the cap, one trick at a time: pin the hot experts, reorder the file by usage, prefetch | Which levers move the number, and by how much. This is the rehearsal for 120b |
+| 10 | Side quest: clean vs corrupt file, then deliberate bit flips | How fragile the weights are (see "Come back to") |
+
+Notes
+- Steps 1-5 are understanding, 6-8 are the tools the whole project depends on, 9 is the first real optimisation.
+- Why do step 9 on 20b at all: a run takes minutes on an 11.6 GB file. On 120b every experiment starts with 63 GB.
+- What will not carry over: 20b has 32 experts per layer, 120b has 128. The skew and the hit rates will differ, so 20b gives the method and the tools, not the numbers.
+- Needs sudo: installing `perf` (step 5), dropping the RAM cache between capped runs (step 8).
