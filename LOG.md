@@ -2,6 +2,22 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-22 (after the panic): bad RAM is back, 10x worse, outside the excluded region
+
+Found while verifying the model after the crash. The exclusion `memmap=128M$0x3ea000000` is still active (kernel log confirms the range is reserved).
+
+- Model file on the SSD is fine: direct-read sha256 = `c2753664...` (correct).
+- Through the RAM cache it is wrong and unstable again: `e2c4dc9a...`, `d139a6a2...`, `25c5f6fa...` on three reads.
+- `tools/cachecheck.py`, pass 3: **204 bad 4K pages** out of 2,838,076 (it was about 19 before the exclusion, 0 right after it).
+- Same signature as before: always bit 6 (`0x40`) flipped, both directions, in groups of 4 pages (16 KB). New: the byte position within the 64-byte line now varies between groups (`0x20`, `0x28`, `0x30` seen), not only `0x28`.
+- Physical addresses not yet known (needs `tools/badpages.py` as root).
+
+What it means:
+- Excluding one 128 MB range is not enough. The fault covers more memory than was mapped on 20 Nov, or it is growing, or it depends on conditions (temperature, which boot).
+- Every result since the last clean check is suspect for correctness (speed numbers are fine). Files written on the machine can be silently corrupted. `git fsck` passes today.
+- memtest86+ is now the next step, before any more experiments.
+- Link to the 01:12 panic: not shown. The panic record shows the SSD vanishing from the bus, which is not what a flipped bit looks like. But two separate hardware faults on one laptop is a reason to keep a common cause (power, board) in mind.
+
 ## 2026-11-22 (later): kernel panic at 01:12, caused by the Ubuntu SSD dropping out
 
 What happened (from the saved panic record in `/var/lib/systemd/pstore/1795290159/`, root-only):
