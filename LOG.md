@@ -2,6 +2,24 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-22 (later): kernel panic at 01:12, caused by the Ubuntu SSD dropping out
+
+What happened (from the saved panic record in `/var/lib/systemd/pstore/1795290159/`, root-only):
+- 01:12:43: `nvme: controller is down; will reset: CSTS=0xffffffff`, then `Unable to change power state from D3cold to D0, device inaccessible`, then `Disabling device after reset failure`.
+- The device is PCI `0000:04:00.0`, the ESSENCORE SSD that holds Ubuntu (root and swap). With the disk gone: ext4 journal aborted, root remounted read-only, swap read errors, services crashed, panic.
+- The kernel's own hint: "Does your device have a faulty power saving mode enabled? Try nvme_core.default_ps_max_latency_us=0 pcie_aspm=off pcie_port_pm=off".
+
+Was it our runs? No sign of it:
+- llama-server was stopped at 00:28. Last SSH command at 00:44. The machine then sat idle (load 0.1, 4.5% memory used, 215 MB swap) for 28 minutes before the SSD dropped.
+- No memory, CPU or temperature errors in the log. Nothing about the excluded RAM region.
+- An idle SSD failing to wake from a low-power state is a known NVMe power-saving problem, and idle is exactly when it would show.
+
+Checked after reboot: repo clean, model checksum still matches.
+
+Not done (needs a go-ahead, it is a boot setting): add `nvme_core.default_ps_max_latency_us=0` to the kernel command line to stop the SSD entering deep power-saving states. Also not done: read the SSD's health counters (needs `nvme-cli` or `smartmontools`, and sudo).
+
+Note: disk names swapped between boots. In the crashed boot the Ubuntu SSD was `nvme0`; now it is `nvme1`. Always identify disks by model or PCI address, not by name.
+
 ## 2026-11-22: how llama-server holds the weights (it is not a plain memory-map)
 
 Question: is the whole file pulled into RAM at load, and where do the weights live?
