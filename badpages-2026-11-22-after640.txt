@@ -1,0 +1,4 @@
+pass 1 done, 0 distinct bad page(s) so far
+pass 2 done, 0 distinct bad page(s) so far
+pass 3 done, 0 distinct bad page(s) so far
+phys_addr      file_offset   passes  bit-in-64-byte-line

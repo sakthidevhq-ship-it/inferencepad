@@ -2,6 +2,20 @@
 
 Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
 
+## 2026-11-22 (fix 2): exclusion widened to 640 MB, rescan clean over 86% of usable RAM
+
+- Boot setting changed from `memmap=128M$0x3ea000000` to `memmap=640M$0x3d0000000` with `tools/set-memmap.py` (replaces the old value, keeps the previous files as `.bak-prev`; untouched originals still in `.bak-ramfix`). Recovery, memtest and Windows entries unchanged.
+- After reboot the kernel reserves `0x3d0000000-0x3f7ffffff` (15.25 to 15.87 GiB). Linux now has 13.73 GiB (was 14.2).
+- `tools/badpages.py`, 3 passes: 0 bad pages. Model sha256 through the RAM cache: correct 3 times out of 3.
+- New `tools/ramcover.py`: scans several files and reports how much physical RAM was actually compared. Clean model, corrupt copy, clean model again: **0 bad pages, 11.82 GiB of distinct physical RAM tested = 86% of what Linux can use**. Output in `ramcover-2026-11-22.txt`.
+
+Not covered by that scan:
+- About 1.9 GiB that was in use by the system at the time, mostly between 3 and 7 GiB.
+- The top 243 MiB (16.0 to 16.24 GiB), above the excluded range: essentially untested.
+- It is one data pattern (the model's bytes), read once or twice. memtest86+ uses many patterns and all RAM, and is still worth running.
+
+Lesson from the first fix: "0 bad pages" right after an exclusion only covers the pages the file landed on. Run `tools/ramcover.py` to see the coverage, and recheck the model checksum at the start of each session.
+
 ## 2026-11-22 (rescan): bad RAM mapped again, 53 clusters just below the excluded range
 
 `sudo tools/badpages.py models/gpt-oss-20b-Q4_K_M.gguf 2`, full output in `badpages-2026-11-22.txt`.

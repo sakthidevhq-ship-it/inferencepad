@@ -1,0 +1,23 @@
+gpt-oss-20b-Q4_K_M.gguf: 0 bad page(s)
+gpt-oss-20b-Q4_K_M.corrupt.gguf: 0 bad page(s)
+gpt-oss-20b-Q4_K_M.gguf: 0 bad page(s)
+distinct physical pages tested: 3099341 = 11.82 GiB = 86% of the 13.73 GiB Linux can use
+coverage by physical address:
+   0- 1 GiB:   925 MiB tested  ####################################
+   1- 2 GiB:   831 MiB tested  ################################
+   2- 3 GiB:   579 MiB tested  #######################
+   3- 4 GiB:    26 MiB tested  #
+   4- 5 GiB:   321 MiB tested  #############
+   5- 6 GiB:   400 MiB tested  ################
+   6- 7 GiB:   559 MiB tested  ######################
+   7- 8 GiB:   986 MiB tested  #######################################
+   8- 9 GiB:   990 MiB tested  #######################################
+   9-10 GiB:  1015 MiB tested  ########################################
+  10-11 GiB:  1022 MiB tested  ########################################
+  11-12 GiB:  1023 MiB tested  ########################################
+  12-13 GiB:  1023 MiB tested  ########################################
+  13-14 GiB:  1023 MiB tested  ########################################
+  14-15 GiB:  1024 MiB tested  ########################################
+  15-16 GiB:   360 MiB tested  ##############
+  16-17 GiB:     0 MiB tested  
+bad pages: 0
