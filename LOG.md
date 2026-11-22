@@ -58,6 +58,35 @@ Hard RAM cap with `systemd-run --user --scope -p MemoryMax=...` (no sudo; the ca
 - At 4 GB the SSD delivers about 36 GB for one short request, i.e. most of what each token needs is re-read every token.
 - One prompt, short output: a first look, not a benchmark. Next: the same through `bench.py`, and more cap sizes.
 
+### Same day, evening: per-step profile at a 4 GB cap
+
+Added per-node timing to llama.cpp (`patches/apply_trace.py`, writes `patches/node-trace.patch`; off unless `GGML_NODE_TRACE=<file>` is set). The source build in `build/` now includes it. `tools/memcap.sh` with `OUT=<dir>` records a trace; `tools/profile.py <run> [baseline]` turns it into per-token, per-layer, per-step times and SSD reads.
+
+Question: "What is difference between a GPU and FPGA?", source build, `--no-repack`, 6 threads, 700 generated tokens (hit the limit while still reasoning; no visible answer; reasoning text identical in both runs).
+
+| | everything in RAM | 4 GB cap |
+|---|---|---|
+| Load | 9.7 s | 16.3 s |
+| Prompt, 76 tokens | 2.2 s | 21.3 s (14.8 GB from SSD) |
+| Generation, 700 tokens | 62.8 s, 11.1 tok/s | 490.9 s, 1.42 tok/s |
+| Per token, median | 84 ms | 669 ms (min 177, max 1,814) |
+| SSD read during generation | 0 | 324 GB, median 445 MB per token |
+
+Generation time by step (in RAM -> 4 GB cap):
+- Attention 13.0 s (22%) -> 22.3 s, 2.3 GB from SSD
+- Router 1.4 s (2%) -> 2.4 s
+- Experts 30.4 s (52%) -> 441.1 s (91%), 312 GB from SSD
+- Output matrix 14.2 s (24%) -> 20.4 s, 2.6 GB from SSD
+
+Findings:
+- In RAM, the measured split (22 / 2 / 52 / 24 %) matches the split of bytes read per step (18 / 0 / 54 / 26 %). Supports "generation is limited by RAM read speed", does not prove it.
+- Under the cap, 91% of the time is the expert step waiting on the SSD. The kernel keeps attention and the output matrix in RAM by itself, because every token uses them.
+- A token needs about 1,270 MB of expert weights and reads a median 445 MB from the SSD, so roughly two thirds is found in RAM, although only about a quarter of all expert weights fit under the cap. First sign that expert usage is skewed (rough: reads include kernel read-ahead).
+- Early layers read more from SSD than late ones (33 MB per token in layer 1, 11 MB in layer 24).
+- Almost every layer of every token reads something from the SSD (99% of layer-token cells).
+- Sustained SSD read rate during generation: about 660 MB/s.
+- Not captured yet: which expert numbers were picked (worklist step 6).
+
 ## 2026-11-22 (fix 2): exclusion widened to 640 MB, rescan clean over 86% of usable RAM
 
 - Boot setting changed from `memmap=128M$0x3ea000000` to `memmap=640M$0x3d0000000` with `tools/set-memmap.py` (replaces the old value, keeps the previous files as `.bak-prev`; untouched originals still in `.bak-ramfix`). Recovery, memtest and Windows entries unchanged.

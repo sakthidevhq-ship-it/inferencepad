@@ -8,3 +8,5 @@ server.conf
 fetch.log
 *.part
 tools/memcheck
+prof/*/trace.tsv
+src.orig

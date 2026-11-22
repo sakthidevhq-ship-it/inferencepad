@@ -1,0 +1,1 @@
+cap=4G exe=./build/bin/llama-server load_s=16.338386143 max_tokens=700 req_start_ns=12251624186802 req_end_ns=12763870457607 ssd_mb=339487 prompt=What is difference between a GPU and FPGA?
