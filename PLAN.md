@@ -98,3 +98,15 @@ Notes
 - Why do step 9 on 20b at all: a run takes minutes on an 11.6 GB file. On 120b every experiment starts with 63 GB.
 - What will not carry over: 20b has 32 experts per layer, 120b has 128. The skew and the hit rates will differ, so 20b gives the method and the tools, not the numbers.
 - Needs sudo: installing `perf` (step 5), dropping the RAM cache between capped runs (step 8).
+
+## Idea: cache-aware routing (from 22 Nov 2026)
+
+When the router picks its top 4 experts, nudge it toward experts that are already in RAM. Example: if the 4th-ranked expert is on the SSD only and the 5th-ranked is in RAM, take the 5th.
+
+- Only matters when the model does not fit in RAM (RAM-capped 20b, then 120b). On uncapped 20b every expert is already in RAM.
+- It changes the model's output, so it needs the quality question set to judge it. This is a speed vs quality trade, not a free win.
+- First thing to measure (comes free with the router logging in worklist step 6): how close are the 4th and 5th scores usually? If they are often nearly tied, swapping should cost little.
+- Knob to sweep: only swap when the 5th score is within some margin of the 4th. Margin 0 = unchanged model.
+- Simplest implementation: add a bonus to the router scores of in-RAM experts before the top-4 pick, but blend with the original scores.
+- Needs: knowing which experts are in RAM (track it ourselves, or ask the kernel with `mincore`).
+- Prior work to read first: "Mixture of Cache-Conditional Experts for Efficient Mobile Device Memory" (Qualcomm AI Research, 2024).
