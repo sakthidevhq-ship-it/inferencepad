@@ -109,4 +109,4 @@ When the router picks its top 4 experts, nudge it toward experts that are alread
 - Knob to sweep: only swap when the 5th score is within some margin of the 4th. Margin 0 = unchanged model.
 - Simplest implementation: add a bonus to the router scores of in-RAM experts before the top-4 pick, but blend with the original scores.
 - Needs: knowing which experts are in RAM (track it ourselves, or ask the kernel with `mincore`).
-- Prior work to read first: "Mixture of Cache-Conditional Experts for Efficient Mobile Device Memory" (Qualcomm AI Research, 2024).
+- Prior work to read first: "Mixture of Cache-Conditional Experts for Efficient Mobile Device Inference" (Skliar et al., arXiv 2412.00099): training-free, favours experts already in RAM, reports up to 2x on phones. Follow-ups: CECAR (NeurIPS 2026; says a plain in-RAM yes/no bonus can make routing unstable) and arXiv 2512.12990 (caches experts at reduced precision).
