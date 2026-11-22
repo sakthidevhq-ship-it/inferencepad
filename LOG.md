@@ -42,6 +42,22 @@ Model file evicted from the RAM cache first (no sudo needed: `posix_fadvise(DONT
 - The two modes give different answers at temperature 0 ("...created by OpenAI." vs "...your AI assistant."). Same weights, different arithmetic order. Quality comparisons must not assume identical output across modes.
 - Generation reads about 2.3 GB of weights per token; at 12.3 tok/s that is about 29 GB/s out of RAM (calculated, not measured).
 
+### Same day, later still: first RAM-capped runs (`tools/memcap.sh`)
+
+Hard RAM cap with `systemd-run --user --scope -p MemoryMax=...` (no sudo; the cap includes the file cache). `--no-repack`, 6 threads, "What is your name", 48 generated tokens, two requests each (second shown).
+
+| RAM cap | Model file in RAM | Generation | Per token | SSD read during the request |
+|---|---|---|---|---|
+| 12 GB (fits) | 11.1 GB | 12.3 tok/s | 81 ms | 0 MB |
+| 8 GB | 7.9 GB | 7.3 tok/s | 136 ms | 4.6 GB |
+| 6 GB | 5.9 GB | 3.4 tok/s | 295 ms | 14.4 GB |
+| 4 GB | 3.7 GB | 1.4 tok/s | 730 ms | 36.4 GB |
+
+- This is the naive bigger-than-RAM baseline for 20b: the kernel decides what stays in RAM, llama.cpp does nothing clever.
+- At 4 GB the file is 2.9x the RAM. For comparison gpt-oss-120b on this laptop is 4.5x.
+- At 4 GB the SSD delivers about 36 GB for one short request, i.e. most of what each token needs is re-read every token.
+- One prompt, short output: a first look, not a benchmark. Next: the same through `bench.py`, and more cap sizes.
+
 ## 2026-11-22 (fix 2): exclusion widened to 640 MB, rescan clean over 86% of usable RAM
 
 - Boot setting changed from `memmap=128M$0x3ea000000` to `memmap=640M$0x3d0000000` with `tools/set-memmap.py` (replaces the old value, keeps the previous files as `.bak-prev`; untouched originals still in `.bak-ramfix`). Recovery, memtest and Windows entries unchanged.
