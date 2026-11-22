@@ -19,6 +19,29 @@ Open explanations, none proven:
 
 Experiment that would separate them (not run, needs a boot without the exclusion): with the zone back in use, fill RAM three ways and scan each: from the ESSENCORE SSD, from the other SSD (read-only), and from a CPU-written RAM disk.
 
+### Same day, later: cold-start timeline for "What is your name" (`tools/timeline.sh`)
+
+Model file evicted from the RAM cache first (no sudo needed: `posix_fadvise(DONTNEED)`), then start, then the same request twice.
+
+| | default (repack) | `--no-repack` |
+|---|---|---|
+| Load, cold | 28.0 s | 9.9 s |
+| SSD read during load | 15.0 GB | 11.1 GB |
+| SSD written during load (swap) | 4.4 GB | 0 |
+| Request 1: prompt, 71 tokens | 4.89 s (14.5 tok/s) | 2.11 s (33.6 tok/s) |
+| Request 1: generation | 70 tokens, 5.87 s (11.7 tok/s) | 71 tokens, 5.71 s (12.3 tok/s) |
+| Request 2: prompt | 1.77 s (40.2 tok/s) | 2.14 s (33.1 tok/s) |
+| Request 2: generation | 5.62 s (12.3 tok/s) | 5.70 s (12.3 tok/s) |
+| SSD read during request 2 | ~1 MB | ~0 MB |
+| Free RAM at the end | 291 MB | 1,753 MB |
+
+- With `--no-repack`, once loaded, generation does not touch the SSD at all.
+- First SSD number: 11.1 GB in 9.9 s = about 1.1 GB/s sequential read (includes mapping overhead; measure properly in worklist step 1).
+- Default mode writes 4.4 GB to the swap file on every cold load. That is SSD wear for nothing.
+- Repack is about 20% faster on warm prompt processing (40 vs 33 tok/s); generation is the same.
+- The two modes give different answers at temperature 0 ("...created by OpenAI." vs "...your AI assistant."). Same weights, different arithmetic order. Quality comparisons must not assume identical output across modes.
+- Generation reads about 2.3 GB of weights per token; at 12.3 tok/s that is about 29 GB/s out of RAM (calculated, not measured).
+
 ## 2026-11-22 (fix 2): exclusion widened to 640 MB, rescan clean over 86% of usable RAM
 
 - Boot setting changed from `memmap=128M$0x3ea000000` to `memmap=640M$0x3d0000000` with `tools/set-memmap.py` (replaces the old value, keeps the previous files as `.bak-prev`; untouched originals still in `.bak-ramfix`). Recovery, memtest and Windows entries unchanged.
