@@ -269,3 +269,29 @@ Next
 - Start the server, ask a few questions, record the baseline with `./bench.py baseline-prebuilt-t6`.
 - Measure RAM read speed and SSD read speed.
 - Mount "Second drive" (sudo) and download gpt-oss-120b (~63 GB, ~4.5 h at 4 MB/s).
+
+## 2026-11-23: which experts each token used, and what was in RAM (4 GB cap)
+
+Added a second tracing layer (`patches/apply_residency.py`, run after `patches/apply_trace.py`). For every step that
+multiplies by a weight matrix it logs the router's picks and how much of the weight was in RAM just before and just
+after the step (`mincore`, other threads held at a barrier while it looks). `tools/experts.py <run dir>` turns that into
+`picks.tsv` (token, layer, expert, state, MB loaded, tokens since last pick), `weights.tsv` and `experts.json`.
+This covers worklist step 6 (router picks).
+
+Run: "What is difference between a GPU and FPGA?", 700 tokens, source build, `--no-repack`.
+`prof/gpu-fpga-4g-experts/` (4 GB cap) and `prof/gpu-fpga-nocap-experts/` (in RAM). Chart: `prof/gpu-fpga-4g-experts/experts.png`.
+
+- Expert picks are identical in the capped and in-RAM runs (67,104 picks compared), and so is the text. The cap only changes speed.
+- Experts at 4 GB, state just before use: 36% fully in RAM, 50% partly, 14% not at all. By bytes, 67% was already in RAM; 405 MB per token had to be pulled in.
+- Attention, router and output weights: 99%+ of their bytes already in RAM. They are used every token, so Linux keeps them. About 1.0 GB of the 4 GB.
+- What decides whether an expert is in RAM is how recently the layer used it: picked for the previous token 71% full; 3-4 tokens ago 6% full; 5 or more tokens ago never full. The leftover ~2.8 GB holds a bit over 2 tokens' worth of experts (1,211 MB per token).
+- "Partly in RAM" is the commonest state because Linux evicts 4 KiB pages, not whole experts.
+- Usage is skewed: of 768 experts, 66 were never picked; the most used quarter (192) covers 67% of picks, the most used half 91%. Middle layers are most skewed (layer 13: 4 experts cover 62% of picks), layer 1 least (26%).
+- 42% of picks repeat an expert the same layer used for the previous token.
+- The prompt's 76 tokens ran as 3 batches of 61, 11 and 4 tokens. The last layer's experts are skipped for batches that don't need to predict a token.
+- Today's text differs from the 22 Nov runs at temperature 0 with the same seed. Likely cause, not verified: the chat wrapping contains the current date.
+- Cost of the extra logging: in-RAM generation 9.9 tok/s vs 11.1 with timing only. 4 GB: 1.31 vs 1.42 tok/s. Load took 24-27 s vs 10-16 s yesterday; not investigated (machine had been rebooted an hour before).
+
+Idea this points to (worklist step 9): the most used quarter of experts is 192 x 13.2 MB = 2.5 GB, which fits in the room left
+under the cap. Pinning them would make about 67% of picks fully in RAM instead of 36%. Caveat: "most used" was measured on this
+same response; it has to be tested with experts ranked on other prompts.
