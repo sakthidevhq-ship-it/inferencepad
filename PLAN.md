@@ -110,3 +110,21 @@ When the router picks its top 4 experts, nudge it toward experts that are alread
 - Simplest implementation: add a bonus to the router scores of in-RAM experts before the top-4 pick, but blend with the original scores.
 - Needs: knowing which experts are in RAM (track it ourselves, or ask the kernel with `mincore`).
 - Prior work to read first: "Mixture of Cache-Conditional Experts for Efficient Mobile Device Inference" (Skliar et al., arXiv 2412.00099): training-free, favours experts already in RAM, reports up to 2x on phones. Follow-ups: CECAR (NeurIPS 2026; says a plain in-RAM yes/no bonus can make routing unstable) and arXiv 2512.12990 (caches experts at reduced precision).
+
+## Backlog (from 25 Nov 2026)
+
+Decided with Sakthi on 25 Nov 2026. Bench track stays single user on one device.
+
+Next (P1)
+- Parallel reads of picked experts: when the router picks 4 experts, request all of them in a few large reads. First measure what the SSD can deliver when asked properly (today about 680 MB/s through page faults).
+- Read-ahead for the next token on the cores that are free while a read is in flight (42% of picks repeat the previous token's pick).
+- Prompt processing at 4 GB (28-31 s against 3 s in RAM).
+
+Backlog
+- CPU thread limit as a benchmark setting, like the RAM cap. Runs so far use 6 threads on a 6-core / 12-thread CPU with nothing held back. Needs `-t N` plus pinning to N cores (cpuset is not delegated to this user, so `taskset`). Open: which N stands for the target device.
+- Linux page-handling time: 1,237 ms of CPU per token at 4 GB, more than the model's own maths. Find what it is spent on (profiler needs sudo) and cut it (larger reads, larger pages).
+- How to benefit from the CPU's direct access to RAM and SSD (the model file is mapped straight from disk; a GPU needs it copied into its own memory first).
+- Usage profile for the benchmark (2000 ft view, not a setup to build now): typical prompt size, session length, and whether idle time between one user's turns can be used, including by other users. Decides what the benchmark prompts and sessions should look like.
+
+Exploration (P2)
+- MoE vs looped transformers: possibly mimic or build a small looped model ourselves to see what it yields.
