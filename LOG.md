@@ -279,7 +279,7 @@ after the step (`mincore`, other threads held at a barrier while it looks). `too
 This covers worklist step 6 (router picks).
 
 Run: "What is difference between a GPU and FPGA?", 700 tokens, source build, `--no-repack`.
-`prof/gpu-fpga-4g-experts/` (4 GB cap) and `prof/gpu-fpga-nocap-experts/` (in RAM). Chart: `prof/gpu-fpga-4g-experts/experts.png`.
+`prof/p1-4g-experts/` (4 GB cap) and `prof/p1-nocap-experts/` (in RAM). Chart: `prof/p1-4g-experts/experts.png`.
 
 - Expert picks are identical in the capped and in-RAM runs (67,104 picks compared), and so is the text. The cap only changes speed.
 - Experts at 4 GB, state just before use: 36% fully in RAM, 50% partly, 14% not at all. By bytes, 67% was already in RAM; 405 MB per token had to be pulled in.
@@ -303,7 +303,7 @@ token time = 101 ms + missed MB x 1.45 ms (both numbers from the 23 Nov runs). 2
 
 Check of the model: plain "keep the most recently used" on whole experts gives 379 MB/token missed; Linux really loaded 405 MB/token.
 
-| Policy (4 GB cap, GPU vs FPGA run) | Picks missed | MB/token | Est. tok/s |
+| Policy (4 GB cap, P1 run (short explanation prompt)) | Picks missed | MB/token | Est. tok/s |
 |---|---|---|---|
 | Measured (Linux, 4 KiB pages) | | 405 | 1.45 est., 1.31 real |
 | Most recently used, whole experts | 29.9% | 379 | 1.54 |
@@ -400,3 +400,5 @@ Not measured: a run with no trace and no watcher on this build (earlier build: 1
 Finding: capped runs are not mostly idle. Kernel CPU is 1237 ms/token (about 2.5 ms per MB read), more than the user time.
 User time also rises 510 -> 774 ms; cause not checked (threads spinning at barriers while one waits is a guess).
 PSI some == full in these runs. Margin 0.5 is not repeatable token for token (113, 113, 124 tokens over three runs).
+
+Naming (25 Nov 2026): runs are named by test prompt number, P1 to P10 (prompts/set1.txt, short labels in prompts/set1.labels). The folders that were called gpu-fpga-* are now p1-*: P1 is the question "What is the difference between a GPU and an FPGA?", used only as a test question.
