@@ -117,6 +117,7 @@ Decided with Sakthi on 25 Nov 2026. Bench track stays single user on one device.
 
 Next (P1)
 - Parallel reads of picked experts: when the router picks 4 experts, request all of them in a few large reads. First measure what the SSD can deliver when asked properly (today about 680 MB/s through page faults).
+  Measured 25 Nov (tools/ssdceil.py): 620-910 MB/s with direct reads. Generation at 4 GB already runs at about 670 MB/s, so parallel reads will not load faster. Gain must come from fewer MB per token.
 - Read-ahead for the next token on the cores that are free while a read is in flight (42% of picks repeat the previous token's pick).
 - Prompt processing at 4 GB (28-31 s against 3 s in RAM).
 

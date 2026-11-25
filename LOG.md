@@ -443,3 +443,15 @@ So a run on stand-in experts predicts the exact run's experts well. Control: all
 Code note: `ggml_compute_forward_mul_mat_id` walks the picked experts in expert-number order and all threads work on the same
 expert together. It does not do in-RAM experts first, and reordering alone would not overlap anything: someone has to ask for
 the missing expert early.
+
+## 2026-11-25: SSD ceiling with direct reads (`tools/ssdceil.py`)
+
+Random pieces of the model file, O_DIRECT, 1.5 GB per test, nothing else running. MB/s by threads 1 / 2 / 4 / 8 / 12:
+- 4.4 MB pieces (one expert slice): 668 / 780 / 717 / 620 / 668
+- 1 MB pieces: 499 / 645 / 743 / 912 / 888
+- 128 KB pieces (current read-ahead size): 211 / 453 / 682 / 688 / 668
+
+4G normal runs read 510 MB/token in ~0.76 s = ~670 MB/s, so generation at 4 GB is already at the SSD ceiling (~700-900 MB/s).
+Parallel or larger reads cannot speed loading up; only fewer MB per token can. Estimate with 750 MB/s + 90 ms compute:
+LRU on whole experts (379 MB/token in replay) ~1.7 tok/s, CRF (310 MB) ~2.0, Belady (203 MB) ~2.8. Not measured.
+Also: `ulimit -l` is 8 MB, so pinning with mlock is not available without raising limits (sudo); THP is madvise-only.
