@@ -419,3 +419,27 @@ P6 1.28 -> 2.34, P7 1.34 -> 1.94, P8 1.18 -> 1.95, P9 1.20 -> 1.85, P10 1.17 -> 
 wording (P3 uses the F(0)=0 convention and drops the error for n<=0; P5 fixes the baseline "Neptun"); P1 says FPGAs have "higher latency"
 (baseline: lower) = one factual slip. P2 and P4 have empty content on every profile (400 tokens used up in reasoning), so "same" there means nothing.
 Prompt processing at 4G: 28-32 s for 84-121 tokens (about 3 s in RAM).
+
+## 2026-11-25: all 10 prompts on three profiles; how well a stand-in run predicts the exact picks
+
+Runs `prof/suite/all-ram` (12G), `all-4G-m0`, `all-4G-m0.5`; 400-token limit; table `tools/matrix.py`, data `prof/suite/all-matrix.json`, answers `prof/suite/all-answers.md`.
+
+| profile | tokens | tok/s | CPU ms/token model / Linux | threads busy | SSD stall | SSD MB/token | experts fully in RAM (of 96) | swapped |
+|---|---|---|---|---|---|---|---|---|
+| in RAM | 2679 | 11.18 | 535 / 3 | 100% | 0% | 0 | 96 | 0 |
+| 4G normal | 2679 | 1.31 | 811 / 1343 | 47% | 47% | 510 | 37 | 0 |
+| 4G margin 0.5 | 2329 | 2.16 | 747 / 759 | 55% | 40% | 247 | 58 | 16.0% |
+
+Per prompt at 4G: normal 1.17-1.62 tok/s, margin 0.5 1.81-2.91 (1.5x to 1.8x on every prompt). P4 translation is fastest in both.
+4G normal gives the same text as in RAM on all 10. Margin 0.5 changes the text on 8; P2 and P4 show "same" only because
+both were cut off at 400 tokens while still reasoning (empty answer), so that says nothing. Answers not graded yet.
+Prompt processing at 4G: 28-37 s for 83-121 tokens (about 3 s in RAM).
+
+Pick agreement (`tools/agree.py all-4G-m0 all-4G-m0.5`): over the 222 generated tokens where both runs still had the same text,
+94.8% of the experts the router wanted in the margin-0.5 run (before swapping) are the ones the exact run used
+(92-98% by layer, flat across token position), although 16% of picks had been swapped. Every layer matched on only 8 of 222 tokens.
+So a run on stand-in experts predicts the exact run's experts well. Control: all-ram vs all-4G-m0 agree 100%.
+
+Code note: `ggml_compute_forward_mul_mat_id` walks the picked experts in expert-number order and all threads work on the same
+expert together. It does not do in-RAM experts first, and reordering alone would not overlap anything: someone has to ask for
+the missing expert early.

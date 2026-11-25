@@ -145,3 +145,7 @@ Sakthi: when a needed expert is not in RAM and is being pulled from the SSD, wha
 - Claude: "run ahead": carry on down the layers with the stand-in expert only to find out which experts the later layers will want, request those early, then redo the maths with the real expert when it arrives. Output unchanged. Model maths is only 12-18% of thread time at 4 GB, so doing it twice is affordable.
 - Claude: within one layer, do the experts that are in RAM first while the missing one loads.
 First check, on paper: if one expert is replaced by a stand-in, how many of the later layers still pick the same experts? That is the hit rate of run-ahead.
+
+Decision (Sakthi, 25 Nov 2026): build our own layer that decides which experts to keep in RAM and which to pull, then experiment
+on top of it (eviction rule, parallel pulls, in-RAM experts first, run-ahead, read-ahead). Run-ahead evidence: 94.8% pick agreement (LOG.md, 25 Nov).
+Open (Sakthi): can idle CPU buy better reasoning, e.g. by re-running earlier tokens on the next set of experts? Not clear how; parked.
