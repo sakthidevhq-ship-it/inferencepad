@@ -134,3 +134,14 @@ Added later on 25 Nov 2026 (from Sakthi's comments)
 - More work per load ("tokens per load"): use each loaded expert for several tokens instead of one. Candidates: speculative decoding (a small draft model proposes k tokens, the big model checks them in one batch), several streams at once. Evidence so far: 2 tokens together need 151 experts, not 192; 4 need 215, not 384. Prompt batches at 4 GB run at about 3 tokens/sec against 1.3 for generation.
 - Read-ahead guess quality: test on paper with the pick logs before building (Sakthi: one path, accepted).
 - SSD holding the model: ESSENCORE NVME GEN3, 238.5G (nvme1n1). Ceiling not measured yet.
+
+## Open point: what the CPU does during a miss (from 25 Nov 2026)
+
+Sakthi: when a needed expert is not in RAM and is being pulled from the SSD, what useful work can the CPU do meanwhile? It need not cut the stall itself. Ideas thrown together, none tested:
+- Run the token on an expert that is already in RAM, knowing it is a stand-in (Sakthi).
+- Run a guessed next token on the same weights (Sakthi).
+- Run the previous token again on these experts (Sakthi; Claude: no gain, its result is already stored).
+- Speculative decoding (Sakthi).
+- Claude: "run ahead": carry on down the layers with the stand-in expert only to find out which experts the later layers will want, request those early, then redo the maths with the real expert when it arrives. Output unchanged. Model maths is only 12-18% of thread time at 4 GB, so doing it twice is affordable.
+- Claude: within one layer, do the experts that are in RAM first while the missing one loads.
+First check, on paper: if one expert is replaced by a stand-in, how many of the later layers still pick the same experts? That is the hit rate of run-ahead.
