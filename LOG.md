@@ -295,3 +295,28 @@ Run: "What is difference between a GPU and FPGA?", 700 tokens, source build, `--
 Idea this points to (worklist step 9): the most used quarter of experts is 192 x 13.2 MB = 2.5 GB, which fits in the room left
 under the cap. Pinning them would make about 67% of picks fully in RAM instead of 36%. Caveat: "most used" was measured on this
 same response; it has to be tested with experts ranked on other prompts.
+
+## 2026-11-25: replaying the pick trace through cache policies (`tools/replay.py`)
+
+`tools/replay.py <run dir> [slots]` replays `picks.tsv` through a cache of whole experts and estimates tokens/sec with
+token time = 101 ms + missed MB x 1.45 ms (both numbers from the 23 Nov runs). 216 slots = 2,851 MB = the room experts had under the 4 GB cap.
+
+Check of the model: plain "keep the most recently used" on whole experts gives 379 MB/token missed; Linux really loaded 405 MB/token.
+
+| Policy (4 GB cap, GPU vs FPGA run) | Picks missed | MB/token | Est. tok/s |
+|---|---|---|---|
+| Measured (Linux, 4 KiB pages) | | 405 | 1.45 est., 1.31 real |
+| Most recently used, whole experts | 29.9% | 379 | 1.54 |
+| Pin the most used (ranked with hindsight) | 28.3% | 358 | 1.61 |
+| Pin half (hindsight) + recently used for the rest | 26.8% | 340 | 1.68 |
+| Recency + frequency (the rule in llama.cpp's GPU expert cache) | 24.4% | 310 | 1.82 |
+| Best possible, knows the future | 16.0% | 203 | 2.53 |
+
+With 300 slots (about a 5 GB cap): recently used 2.47 tok/s, recency + frequency 2.79.
+
+CORRECTION to the 23 Nov entry: "pinning the most used quarter would make about 67% of picks fully in RAM instead of 36%" compared
+the wrong numbers. By bytes Linux already had 67% in RAM. Pinning the most used experts gains about 5-10%, not a doubling.
+At this cap no caching rule can do better than about 2.5 tok/s; a token needs 96 experts and only 216 fit, and 4 tokens touch 215 distinct ones.
+Bigger wins have to come from needing fewer bytes per token (prefetch does not reduce bytes, only hides the wait) or from changing the picks (cache-aware routing).
+
+Limits of the replay: one response; whole experts only (no read-ahead, no partial pages); cannot judge prefetch, file layout, or anything that changes the picks.
