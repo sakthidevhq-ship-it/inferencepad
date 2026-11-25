@@ -1,0 +1,10 @@
+What is the difference between a GPU and an FPGA? Answer in 3 sentences.
+A train leaves at 9:40 and arrives at 13:05. On the way it stops for 25 minutes in total. For how long was it actually moving?
+Write a Python function that returns the n-th Fibonacci number using a loop. Code only, no explanation.
+Translate to Hindi: "The meeting is postponed to Monday because the manager is travelling."
+List the planets of the solar system in order from the Sun, one per line.
+Compute 17 x 23 - 144 / 12. Show the steps briefly.
+What is the capital of Australia, and which two larger cities is it often confused with?
+Explain what a page fault is in an operating system, in 3 sentences.
+A SQL table orders(id, customer_id, amount, created_at). Write one query that returns the top 3 customers by total amount in 2025.
+Summarise in one sentence: "TCP opens a connection with a three-way handshake. The client sends SYN, the server replies with SYN-ACK, and the client answers with ACK. Only then does data flow. This lets both sides agree on starting sequence numbers."

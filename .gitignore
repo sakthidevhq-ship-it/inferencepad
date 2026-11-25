@@ -10,3 +10,4 @@ fetch.log
 tools/memcheck
 prof/*/trace.tsv
 src.orig
+prof/suite/*/trace.tsv

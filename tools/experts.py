@@ -18,13 +18,19 @@ t0, t1 = int(meta["req_start_ns"]), int(meta["req_end_ns"])
 PAGE_MB = 4096 / 1048576
 
 graphs, cur = [], None
-for line in open(os.path.join(d, "trace.tsv")):
+tpath = os.path.join(d, "trace.tsv")
+if not os.path.exists(tpath): tpath = os.path.join(d, "..", "trace.tsv")      # suite runs share one trace
+for line in open(tpath):
     p = line.rstrip("\n").split("\t")
     if p[0] == "G":
-        cur = {"P": {}, "B": {}, "A": {}} if t0 <= int(p[3]) <= t1 else None
+        cur = {"P": {}, "B": {}, "A": {}, "S": {}, "X": []} if t0 <= int(p[3]) <= t1 else None
         if cur: graphs.append(cur)
     elif cur is not None and p[0] == "P" and len(p) >= 7:
-        cur["P"][p[3]] = (int(p[4]), int(p[5]), [int(x) for x in p[6].split(",") if x])
+        cur["P"][p[3]] = (int(p[4]), int(p[5]), [int(x) for x in p[6].split(",")])
+    elif cur is not None and p[0] == "S" and len(p) >= 7:
+        cur["S"][int(p[3])] = (int(p[4]), int(p[5]), p[6])
+    elif cur is not None and p[0] == "X" and len(p) >= 10:
+        cur["X"].append((int(p[3]), int(p[4]), int(p[6]), int(p[7]), float(p[8]), float(p[9])))
     elif cur is not None and p[0] in "BA" and len(p) >= 7:
         cur[p[0]][(p[3], int(p[4]))] = (int(p[5]), int(p[6]))
 
@@ -86,6 +92,15 @@ for t, g in enumerate(gen):
         wts.write("%d\t%s\t%s\t%s\t%.0f\t%.2f\t%.2f\n" % (t + 1, layer + 1 if layer >= 0 else "-", kind, s, 100 * inn / max(tot, 1), ld * PAGE_MB, tot * PAGE_MB))
     tok_summary.append([ts["full"], ts["partial"], ts["none"], round(t_need, 1), round(t_in, 1), round(t_load, 1)])
 picks.close(); wts.close()
+# all 32 router scores per generated token and layer (the last token of the run, which is the generated one)
+n_swaps = 0; swap_gap = []
+with open(os.path.join(d, "scores.tsv"), "w") as sc:
+    sc.write("token\tlayer\tscores(32, by expert number)\n")
+    for t, g in enumerate(gen):
+        for layer in sorted(g["S"]):
+            ne, nt, vals = g["S"][layer]; v = vals.split(",")
+            sc.write("%d\t%d\t%s\n" % (t + 1, layer + 1, ",".join(v[(nt - 1) * ne:])))
+        n_swaps += len(g["X"]); swap_gap += [x[4] - x[5] for x in g["X"]]
 
 n = len(gen); tot_picks = sum(map(sum, usage))
 out = {"meta": meta, "n_tokens": n, "usage": usage, "state_by_layer": [dict(c) for c in st_layer],
@@ -93,13 +108,14 @@ out = {"meta": meta, "n_tokens": n, "usage": usage, "state_by_layer": [dict(c) f
        "need_mb": need_mb, "need_mb_by_state": dict(st_mb), "loaded_mb_by_layer": loaded_layer,
        "other": {k: {"states": dict(v), "need_mb": other_mb[k][0], "in_before_mb": other_mb[k][1], "loaded_mb": other_mb[k][2]} for k, v in other.items()},
        "gap": {k: dict(v) for k, v in gap_stat.items()}, "tokens": tok_summary,
-       "prompt_batches": [next(iter(g["P"].values()))[1] if g["P"] else 0 for g in prompt]}
+       "swaps": n_swaps, "swap_gap_mean": (sum(swap_gap) / len(swap_gap) if swap_gap else 0), "prompt_batches": [next(iter(g["P"].values()))[1] if g["P"] else 0 for g in prompt]}
 json.dump(out, open(os.path.join(d, "experts.json"), "w"))
 
 pc = lambda a, b: 100.0 * a / max(b, 1e-9)
 S = out["state_total"]
 print("run: %s  cap=%s  %d generated tokens traced, %d expert picks (24 layers x 4 per token)" % (d, meta["cap"], n, tot_picks))
 print("prompt batches (tokens per run):", out["prompt_batches"])
+print("routing policy: margin=%s, %d of %d picks swapped for an expert already in RAM (%.1f%%), mean score given up %.2f" % (meta.get("margin", "0"), n_swaps, tot_picks, 100.0 * n_swaps / max(tot_picks, 1), out["swap_gap_mean"]))
 print("\nexperts, state in RAM just before use:  full %.1f%%   partial %.1f%%   none %.1f%%" % (pc(S["full"], tot_picks), pc(S["partial"], tot_picks), pc(S["none"], tot_picks)))
 tin = sum(x[4] for x in tok_summary); tl = sum(x[5] for x in tok_summary)
 print("expert bytes needed %.0f MB/token; already in RAM %.1f%%; pulled in during the step %.0f MB/token" % (need_mb / n, pc(tin, need_mb), tl / n))
@@ -108,7 +124,7 @@ for k in ("attention", "router", "output"):
     v = out["other"].get(k)
     if v: c = v["states"]; tt = sum(c.values()); print("  %-10s full %5.1f%%  partial %5.1f%%  none %5.1f%% | bytes already in RAM %5.1f%% | %.1f MB needed per token" % (
         k, pc(c.get("full", 0), tt), pc(c.get("partial", 0), tt), pc(c.get("none", 0), tt), pc(v["in_before_mb"], v["need_mb"]), v["need_mb"] / n))
-print("\nper layer: distinct experts used | picks covered by the 4 / 8 / 16 most used | in RAM before: full / partial / none")
+print("\nper layer: distinct enct experts used | picks covered by the 4 / 8 / 16 most used | in RAM before: full / partial / none")
 for l in range(24):
     u = sorted(usage[l], reverse=True); tt = sum(u); c = st_layer[l]
     print("  layer %2d   %2d of 32 | %3.0f%% / %3.0f%% / %3.0f%% | %3.0f%% / %3.0f%% / %3.0f%%" % (l + 1, sum(1 for x in u if x), pc(sum(u[:4]), tt), pc(sum(u[:8]), tt), pc(sum(u[:16]), tt),

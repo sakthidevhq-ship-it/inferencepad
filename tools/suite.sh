@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run a set of prompts through one server (source build with tracing), optionally under a RAM cap and a routing policy.
+# Usage: tools/suite.sh <name> <cap e.g. 4G | none> [max_tokens=400] [first N prompts=all]
+# Env:   PROMPTS=prompts/set1.txt   GGML_ROUTE_MARGIN=<m> (prefer experts already in RAM; changes output)   EXTRA="<server flags>"
+# Writes prof/suite/<name>/trace.tsv and prof/suite/<name>/pNN/{meta.txt,response-1.json}; then run tools/experts.py on each pNN.
+cd "$(dirname "$0")/.."
+NAME=$1; CAP=$2; N=${3:-400}; FIRST=${4:-999}
+PROMPTS=${PROMPTS:-prompts/set1.txt}; EXE=./build/bin/llama-server
+M=models/gpt-oss-20b-Q4_K_M.gguf; IP=$(tailscale ip -4); OUT=prof/suite/$NAME
+DISK=$(lsblk -no PKNAME "$(df --output=source "$M" | tail -1)")
+rd() { echo $(( $(awk '{print $3}' /sys/block/$DISK/stat) / 2048 )); }
+./stop.sh >/dev/null 2>&1; sleep 2
+python3 -c 'import os,sys; fd=os.open(sys.argv[1],os.O_RDONLY); os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)' "$M"
+rm -rf "$OUT"; mkdir -p "$OUT"; export GGML_NODE_TRACE="$PWD/$OUT/trace.tsv"
+WRAP=(); [ "$CAP" != none ] && WRAP=(systemd-run --user --scope --quiet --unit="suite-$$" -p MemoryMax="$CAP" -p MemorySwapMax=0)
+T0=$(date +%s.%N)
+"${WRAP[@]}" "$EXE" -m "$M" --alias gpt-oss-20b --host "$IP" --port 8080 -t 6 -c 4096 --jinja --no-repack $EXTRA > server.log 2>&1 &
+until curl -sf "http://$IP:8080/health" >/dev/null 2>&1; do sleep 0.3; pgrep -f "[l]lama-server.*--alias gpt-oss-20b" >/dev/null || { echo "server died"; tail -5 server.log; exit 1; }; done
+LOAD=$(echo "$(date +%s.%N) - $T0" | bc)
+echo "== $NAME | cap $CAP | margin ${GGML_ROUTE_MARGIN:-0} | load ${LOAD}s"
+i=0
+while IFS= read -r PROMPT && [ $i -lt "$FIRST" ]; do
+  [ -z "$PROMPT" ] && continue
+  i=$((i+1)); D=$OUT/p$(printf %02d $i); mkdir -p "$D"
+  BODY=$(python3 -c 'import json,sys; print(json.dumps({"model":"gpt-oss-20b","messages":[{"role":"user","content":sys.argv[1]}],"max_tokens":int(sys.argv[2]),"temperature":0,"seed":1,"cache_prompt":False}))' "$PROMPT" "$N")
+  R1=$(rd); M0=$(python3 -c "import time; print(time.monotonic_ns())")
+  curl -s -m 3000 "http://$IP:8080/v1/chat/completions" -H "Content-Type: application/json" -d "$BODY" > "$D/response-1.json"
+  M1=$(python3 -c "import time; print(time.monotonic_ns())"); MBR=$(( $(rd) - R1 ))
+  echo "cap=$CAP exe=$EXE load_s=$LOAD max_tokens=$N req_start_ns=$M0 req_end_ns=$M1 ssd_mb=$MBR margin=${GGML_ROUTE_MARGIN:-0} prompt=$PROMPT" > "$D/meta.txt"
+  python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); t=r["timings"]; print("   p%s: prompt %d tok %.1fs | gen %d tok %.1fs %.2f tok/s | finish=%s | SSD %s MB" % (sys.argv[2], t["prompt_n"], t["prompt_ms"]/1000, t["predicted_n"], t["predicted_ms"]/1000, t["predicted_per_second"], r["choices"][0]["finish_reason"], sys.argv[3]))' "$D/response-1.json" "$i" "$MBR"
+done < "$PROMPTS"
+./stop.sh >/dev/null
+for D in "$OUT"/p*; do python3 tools/experts.py "$D" > "$D/experts.txt" 2>&1 || echo "experts.py failed for $D"; done
