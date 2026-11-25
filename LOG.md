@@ -347,3 +347,5 @@ First routing test: prompt 6 ("Compute 17 x 23 - 144 / 12. Show the steps briefl
 Outage: the ThinkPad went down at about 08:33 a few seconds into an uncapped run. Journal just stops, no panic record, cause unknown.
 Model checksum fine afterwards. `tools/compare.py`, copied minutes before, came back as a file of zero bytes (unflushed write) and was committed like that in 0f77c62; restored.
 The SSD power-saving kernel options discussed on 22 Nov are not on the boot line.
+
+- Time per token (tools/where.py), prompt 6 at 4 GB: normal 765 ms (experts 663, outside the steps 37); margin 0.1: 830 ms (experts 567, outside 207); margin 0.5: 576 ms (experts 332, outside 184). The routing check costs about 150-170 ms per token as written. Without it margin 0.5 would be roughly 2.3-2.4 tok/s (estimate).
