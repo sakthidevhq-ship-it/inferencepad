@@ -1,0 +1,1 @@
+cap=12G exe=./build/bin/llama-server load_s=10.172967627 max_tokens=400 req_start_ns=184515136883 req_end_ns=228205665739 ssd_mb=0 margin=0 prompt=A train leaves at 9:40 and arrives at 13:05. On the way it stops for 25 minutes in total. For how long was it actually moving?

@@ -26,7 +26,7 @@ for line in open(tpath):
         cur = {"P": {}, "B": {}, "A": {}, "S": {}, "X": []} if t0 <= int(p[3]) <= t1 else None
         if cur: graphs.append(cur)
     elif cur is not None and p[0] == "P" and len(p) >= 7:
-        cur["P"][p[3]] = (int(p[4]), int(p[5]), [int(x) for x in p[6].split(",")])
+        cur["P"][p[3]] = (int(p[4]), int(p[5]), [int(x) for x in p[6].split(",") if x])
     elif cur is not None and p[0] == "S" and len(p) >= 7:
         cur["S"][int(p[3])] = (int(p[4]), int(p[5]), p[6])
     elif cur is not None and p[0] == "X" and len(p) >= 10:
