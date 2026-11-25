@@ -1,0 +1,1 @@
+cap=4G exe=./build/bin/llama-server load_s=16.238550331 max_tokens=400 req_start_ns=8909363542948 req_end_ns=9021019720788 ssd_mb=58718 margin=0.5 logging=light prompt=What is the capital of Australia, and which two larger cities is it often confused with?

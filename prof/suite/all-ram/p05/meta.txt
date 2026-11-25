@@ -1,0 +1,1 @@
+cap=12G exe=./build/bin/llama-server load_s=12.030393742 max_tokens=400 req_start_ns=5531589566806 req_end_ns=5551097825827 ssd_mb=0 margin=0 logging=light prompt=List the planets of the solar system in order from the Sun, one per line.

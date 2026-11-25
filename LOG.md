@@ -402,3 +402,20 @@ User time also rises 510 -> 774 ms; cause not checked (threads spinning at barri
 PSI some == full in these runs. Margin 0.5 is not repeatable token for token (113, 113, 124 tokens over three runs).
 
 Naming (25 Nov 2026): runs are named by test prompt number, P1 to P10 (prompts/set1.txt, short labels in prompts/set1.labels). The folders that were called gpu-fpga-* are now p1-*: P1 is the question "What is the difference between a GPU and an FPGA?", used only as a test question.
+
+## 2026-11-25: all 10 prompts on three profiles
+
+Suites `prof/suite/all-ram` (12G cap), `all-4G-m0`, `all-4G-m0.5`; 400 max tokens; `tools/matrix.py` -> `prof/suite/all-matrix.json`, `prof/suite/all-answers.md`.
+
+| profile | tokens | gen s | tok/s | CPU model ms/tok | CPU Linux ms/tok | threads busy | SSD stall | SSD MB/tok | full of 96 | swapped |
+|---|---|---|---|---|---|---|---|---|---|---|
+| in RAM | 2679 | 240 | 11.18 | 535 | 3 | 100% | 0% | 0 | 96 | 0 |
+| 4G normal | 2679 | 2048 | 1.31 | 811 | 1343 | 47% | 47% | 510 | 37 | 0 |
+| 4G margin 0.5 | 2329 | 1078 | 2.16 | 747 | 759 | 55% | 40% | 247 | 58 | 16.0% |
+
+Per prompt tok/s, normal -> margin 0.5: P1 1.36 -> 2.06, P2 1.25 -> 2.27, P3 1.31 -> 2.24, P4 1.62 -> 2.91, P5 1.33 -> 2.16,
+P6 1.28 -> 2.34, P7 1.34 -> 1.94, P8 1.18 -> 1.95, P9 1.20 -> 1.85, P10 1.17 -> 1.81.
+4G normal text identical to in RAM on all 10. Margin 0.5 answers read by hand: P3, P5, P6, P7, P8, P9, P10 correct with different
+wording (P3 uses the F(0)=0 convention and drops the error for n<=0; P5 fixes the baseline "Neptun"); P1 says FPGAs have "higher latency"
+(baseline: lower) = one factual slip. P2 and P4 have empty content on every profile (400 tokens used up in reasoning), so "same" there means nothing.
+Prompt processing at 4G: 28-32 s for 84-121 tokens (about 3 s in RAM).

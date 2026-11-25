@@ -1,0 +1,1 @@
+cap=12G exe=./build/bin/llama-server load_s=12.030393742 max_tokens=400 req_start_ns=5493450465118 req_end_ns=5531528621786 ssd_mb=8 margin=0 logging=light prompt=Translate to Hindi: "The meeting is postponed to Monday because the manager is travelling."
