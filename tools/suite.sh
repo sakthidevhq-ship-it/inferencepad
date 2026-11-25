@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a set of prompts through one server (source build with tracing), optionally under a RAM cap and a routing policy.
 # Usage: tools/suite.sh <name> <cap e.g. 4G | none> [max_tokens=400] [first N prompts=all]
-# Env:   PROMPTS=prompts/set1.txt   GGML_ROUTE_MARGIN=<m> (prefer experts already in RAM; changes output)   EXTRA="<server flags>"
+# Env:   ONLY="3 5 7" (run only these prompt numbers)   PROMPTS=prompts/set1.txt   GGML_ROUTE_MARGIN=<m> (prefer experts already in RAM; changes output)   EXTRA="<server flags>"
 # Writes prof/suite/<name>/trace.tsv and prof/suite/<name>/pNN/{meta.txt,response-1.json}; then run tools/experts.py on each pNN.
 cd "$(dirname "$0")/.."
 NAME=$1; CAP=$2; N=${3:-400}; FIRST=${4:-999}
@@ -21,7 +21,8 @@ echo "== $NAME | cap $CAP | margin ${GGML_ROUTE_MARGIN:-0} | load ${LOAD}s"
 i=0
 while IFS= read -r PROMPT && [ $i -lt "$FIRST" ]; do
   [ -z "$PROMPT" ] && continue
-  i=$((i+1)); D=$OUT/p$(printf %02d $i); mkdir -p "$D"
+  i=$((i+1)); [ -n "$ONLY" ] && ! echo " $ONLY " | grep -q " $i " && continue
+  D=$OUT/p$(printf %02d $i); mkdir -p "$D"
   BODY=$(python3 -c 'import json,sys; print(json.dumps({"model":"gpt-oss-20b","messages":[{"role":"user","content":sys.argv[1]}],"max_tokens":int(sys.argv[2]),"temperature":0,"seed":1,"cache_prompt":False}))' "$PROMPT" "$N")
   R1=$(rd); M0=$(python3 -c "import time; print(time.monotonic_ns())")
   curl -s -m 3000 "http://$IP:8080/v1/chat/completions" -H "Content-Type: application/json" -d "$BODY" > "$D/response-1.json"

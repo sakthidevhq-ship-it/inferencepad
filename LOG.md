@@ -320,3 +320,30 @@ At this cap no caching rule can do better than about 2.5 tok/s; a token needs 96
 Bigger wins have to come from needing fewer bytes per token (prefetch does not reduce bytes, only hides the wait) or from changing the picks (cache-aware routing).
 
 Limits of the replay: one response; whole experts only (no read-ahead, no partial pages); cannot judge prefetch, file layout, or anything that changes the picks.
+
+## 2026-11-25: router scores, 10-prompt baseline, first cache-aware routing test
+
+New in the patch (`patches/apply_residency.py`): `S` lines with all 32 router scores per layer and token, and an optional routing
+policy. `GGML_ROUTE_MARGIN=<m>`: if a picked expert has under half its bytes in RAM, take the best-scoring unpicked expert that is
+at least 95% in RAM, provided its score is within m of the one it replaces. Swaps are logged as `X` lines. This changes the output.
+New tools: `prompts/set1.txt` (10 prompts), `tools/suite.sh` (run prompts through one server), `tools/sweep.sh`, `tools/compare.py`.
+
+Baseline, 10 prompts, model in RAM (`prof/suite/base-ram/`, 400-token limit): 9.7-9.9 tok/s. Prompts 1, 2, 4, 9 hit the limit while reasoning; 3, 5, 6, 7, 8, 10 finished.
+Router scores: the 5th expert is within 0.1 of the 4th in 58% of cases, within 0.25 in 87%, within 0.5 in 98%. Best to worst spread is about 3.1.
+
+First routing test: prompt 6 ("Compute 17 x 23 - 144 / 12. Show the steps briefly."), 4 GB cap, fresh server each time.
+
+| Setting | Tokens | tok/s | MB loaded/token | Picks swapped | Answer |
+|---|---|---|---|---|---|
+| In RAM | 179 | 9.72 | 0 | 0% | 379, correct |
+| 4 GB, normal routing | 179 | 1.31 | 456 | 0% | identical text |
+| 4 GB, margin 0.1 | 179 | 1.21 | 397 | 3.9% | identical text |
+| 4 GB, margin 0.5 | 111 | 1.74 | 204 | 17.3% | 379, correct, shorter wording and shorter reasoning |
+
+- Margin 0.5 halves the SSD reads and is 33% faster per token on this one prompt, with a correct answer. One prompt only.
+- Margin 0.1 read less but ran slower. Likely the cost of the check itself: it asks Linux about every expert of the layer (72 `mincore` calls of 141 MB per token). Not measured separately. It can be made much cheaper.
+- An earlier run of this sweep on prompts 3, 5, 6, 7 at normal routing gave 1.31-1.37 tok/s (stopped to do the single-prompt test).
+
+Outage: the ThinkPad went down at about 08:33 a few seconds into an uncapped run. Journal just stops, no panic record, cause unknown.
+Model checksum fine afterwards. `tools/compare.py`, copied minutes before, came back as a file of zero bytes (unflushed write) and was committed like that in 0f77c62; restored.
+The SSD power-saving kernel options discussed on 22 Nov are not on the boot line.
