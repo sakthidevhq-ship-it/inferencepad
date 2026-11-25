@@ -1,0 +1,246 @@
+{
+ "runs": [
+  "view-ram/p06",
+  "view-4G-m0/p06",
+  "view-4G-m0.5/p06"
+ ],
+ "rows": [
+  [
+   "RAM cap",
+   [
+    "12G",
+    "4G",
+    "4G"
+   ]
+  ],
+  [
+   "Routing margin",
+   [
+    "0",
+    "0",
+    "0.5"
+   ]
+  ],
+  [
+   "Tokens/sec",
+   [
+    "11.66",
+    "1.37",
+    "2.50"
+   ]
+  ],
+  [
+   "Output tokens",
+   [
+    "179",
+    "179",
+    "124"
+   ]
+  ],
+  [
+   "Load / prompt / generation (s)",
+   [
+    "11 / 2.9 / 15.3",
+    "16 / 23.4 / 130.0",
+    "16 / 24.3 / 49.2"
+   ]
+  ],
+  [
+   "Time per token (ms)",
+   [
+    "86",
+    "732",
+    "399"
+   ]
+  ],
+  [
+   "  of which expert steps (ms)",
+   [
+    "43",
+    "668",
+    "336"
+   ]
+  ],
+  [
+   "CPU: share of the 6 threads' time computing",
+   [
+    "100%",
+    "46%",
+    "53%"
+   ]
+  ],
+  [
+   "CPU time per token (ms, all threads)",
+   [
+    "513",
+    "2010",
+    "1271"
+   ]
+  ],
+  [
+   "  in the model's code / inside Linux (ms)",
+   [
+    "510 / 3",
+    "774 / 1237",
+    "680 / 590"
+   ]
+  ],
+  [
+   "Memory stall / SSD stall, every thread (% of time)",
+   [
+    "0% / 0%",
+    "19% / 49%",
+    "18% / 41%"
+   ]
+  ],
+  [
+   "Stalled on reads: every thread held up (% of time)",
+   [
+    "0%",
+    "49%",
+    "41%"
+   ]
+  ],
+  [
+   "Stalled on reads: at least one thread (% of time)",
+   [
+    "0%",
+    "49%",
+    "41%"
+   ]
+  ],
+  [
+   "SSD read per token (MB)",
+   [
+    "0",
+    "500",
+    "224"
+   ]
+  ],
+  [
+   "Experts per token: fully in RAM / partly / not at all",
+   [
+    "96 / 0 / 0 (sampled)",
+    "35 / 44 / 17 (sampled)",
+    "63 / 26 / 7 (sampled)"
+   ]
+  ],
+  [
+   "Expert bytes already in RAM",
+   [
+    "100%",
+    "64%",
+    "85%"
+   ]
+  ],
+  [
+   "Picks swapped by routing",
+   [
+    "0.0%",
+    "0.0%",
+    "17.7%"
+   ]
+  ],
+  [
+   "Answer vs baseline",
+   [
+    "baseline (379)",
+    "same text",
+    "379, correct, shorter wording"
+   ]
+  ]
+ ],
+ "raw": [
+  {
+   "name": "view-ram/p06",
+   "cap": "12G",
+   "margin": "0",
+   "tok_s": 11.662884965296366,
+   "tokens": 179,
+   "load_s": 11.064679859,
+   "prompt_s": 2.8518719999999997,
+   "gen_s": 15.26209,
+   "ms_tok": 85.73034863276837,
+   "exp_ms": 43.36246270056497,
+   "ssd_mb": 0.002824858757062147,
+   "text": "**Steps**\n\n1. **Multiply**  \n   \\(17 \\times 23 = 391\\)\n\n2. **Divide**  \n   \\(144 \\div 12 = 12\\)\n\n3. **Subtract**  \n   \\(391 - 12 = 379\\)\n\n**Result:** \\(17 \\times 23 - 144 \\div 12 = \\boxed{379}\\)",
+   "finish": "stop",
+   "full": 95.98876404494382,
+   "partial": 0.011235955056179775,
+   "none": 0.0,
+   "swapped": 0.0,
+   "in_ram_pct": 99.99747298235609,
+   "exact": false,
+   "user_ms": 509.7895649717514,
+   "sys_ms": 2.716225988700565,
+   "cpu_share": 99.96001123120033,
+   "cpu_ms": 512.5057966101695,
+   "mem_some": 0.01541160154087239,
+   "mem_full": 0.015418213124545008,
+   "io_some": 0.014056226887985716,
+   "io_full": 0.014056226887985716,
+   "answer": "baseline"
+  },
+  {
+   "name": "view-4G-m0/p06",
+   "cap": "4G",
+   "margin": "0",
+   "tok_s": 1.368908980849648,
+   "tokens": 179,
+   "load_s": 15.91354572,
+   "prompt_s": 23.360442,
+   "gen_s": 130.03055899999998,
+   "ms_tok": 732.0854041751412,
+   "exp_ms": 668.4075556384181,
+   "ssd_mb": 499.6498940677966,
+   "text": "**Steps**\n\n1. **Multiply**  \n   \\(17 \\times 23 = 391\\)\n\n2. **Divide**  \n   \\(144 \\div 12 = 12\\)\n\n3. **Subtract**  \n   \\(391 - 12 = 379\\)\n\n**Result:** \\(17 \\times 23 - 144 \\div 12 = \\boxed{379}\\)",
+   "finish": "stop",
+   "full": 35.40449438202247,
+   "partial": 43.70224719101124,
+   "none": 16.89325842696629,
+   "swapped": 0.0,
+   "in_ram_pct": 63.644956339394696,
+   "exact": false,
+   "user_ms": 773.5284067796609,
+   "sys_ms": 1236.6496384180791,
+   "cpu_share": 45.766823536953595,
+   "cpu_ms": 2010.1780395480225,
+   "mem_some": 18.65115311388307,
+   "mem_full": 18.650253988711214,
+   "io_some": 48.62366359675791,
+   "io_full": 48.58362204125034,
+   "answer": "same text"
+  },
+  {
+   "name": "view-4G-m0.5/p06",
+   "cap": "4G",
+   "margin": "0.5",
+   "tok_s": 2.498641947473224,
+   "tokens": 124,
+   "load_s": 15.845884704,
+   "prompt_s": 24.306402,
+   "gen_s": 49.226741000000004,
+   "ms_tok": 398.9048284098361,
+   "exp_ms": 335.64727922950823,
+   "ssd_mb": 223.62698514344262,
+   "text": "**Calculation**\n\n1. \\(17 \\times 23 = 391\\)  \n2. \\(144 \\div 12 = 12\\)  \n3. \\(391 - 12 = 379\\)\n\n**Result:** \\(17 \\times 23 - 144 / 12 = 379\\)",
+   "finish": "stop",
+   "full": 62.99186991869919,
+   "partial": 26.048780487804876,
+   "none": 6.959349593495935,
+   "swapped": 17.674457994579946,
+   "in_ram_pct": 84.74119702509313,
+   "exact": false,
+   "user_ms": 680.2197049180328,
+   "sys_ms": 590.2893278688524,
+   "cpu_share": 53.057831636237836,
+   "cpu_ms": 1270.5090245901638,
+   "mem_some": 18.28152434282642,
+   "mem_full": 18.28023248771411,
+   "io_some": 41.366751332966686,
+   "io_full": 41.32288987385949,
+   "answer": "different text"
+  }
+ ],
+ "note": "gpt-oss-20b on the ThinkPad CPU, 6 threads, prompt \"Compute 17 x 23 - 144 / 12. Show the steps briefly.\", 25 Nov 2026"
+}

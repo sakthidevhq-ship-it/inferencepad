@@ -379,3 +379,24 @@ Margin 0.5: 113 tokens, 17.0% of picks swapped, mean score given up 0.21, answer
 Sampled vs exact state before use (same picks, separate runs): full 37.0 / partial 45.4 / none 17.6 vs 33.5 / 50.5 / 16.0;
 median sample age 142 ms, so the sampled view is a little optimistic.
 Not measured: a run with no trace and no watcher on this build (earlier build: 12.3 tok/s in RAM with no logging).
+
+## 2026-11-25: one view of the current numbers (CPU time and stall time added)
+
+- `tools/cgwatch.py`: samples the capped group from outside, 10x/s: cpu.stat (total/user/system), memory.pressure, io.pressure -> `prof/suite/<run>/cg.tsv`.
+- `tools/summary.py <baseline pNN> <pNN>... [--json f]`: table with runs as columns, generation window only. `tools/viewpng.py` makes the HTML for the image.
+- Runs view-ram (12G), view-4G-m0, view-4G-m0.5, prompt 6; table in `prof/suite/view-summary.json`, image `prof/suite/view-summary.png`.
+
+| | in RAM | 4G normal | 4G margin 0.5 |
+|---|---|---|---|
+| tok/s | 11.66 | 1.37 | 2.50 |
+| output tokens | 179 | 179 | 124 |
+| ms per token (expert steps) | 86 (43) | 732 (668) | 399 (336) |
+| share of 6 threads on CPU | 100% | 46% | 53% |
+| CPU ms per token: user / system | 510 / 3 | 774 / 1237 | 680 / 590 |
+| PSI full: memory / io | 0 / 0 | 19% / 49% | 18% / 41% |
+| SSD MB per token | 0 | 500 | 224 |
+| experts full / partial / none (of 96, sampled) | 96/0/0 | 35/44/17 | 63/26/7 |
+
+Finding: capped runs are not mostly idle. Kernel CPU is 1237 ms/token (about 2.5 ms per MB read), more than the user time.
+User time also rises 510 -> 774 ms; cause not checked (threads spinning at barriers while one waits is a guess).
+PSI some == full in these runs. Margin 0.5 is not repeatable token for token (113, 113, 124 tokens over three runs).

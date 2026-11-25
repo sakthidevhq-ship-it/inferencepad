@@ -4,6 +4,7 @@
 # Env:   ONLY="3 5 7" (run only these prompt numbers)   PROMPTS=prompts/set1.txt   GGML_ROUTE_MARGIN=<m> (prefer experts already in RAM; changes output)   EXTRA="<server flags>"
 #        EXACT=1 (also check what is in RAM inside the server before/after every step: exact, but slows the run)
 # Logging is kept out of the measurement: the trace goes through a pipe to a writer outside the RAM cap, and what is in RAM
+# CPU time and stall time come from tools/cgwatch.py (-> cg.tsv, needs a cap), and what is in RAM
 # is sampled by tools/ramwatch.py, a separate process outside the cap (-> ram.bin, and a small shared file the routing policy reads).
 # Writes prof/suite/<name>/trace.tsv and prof/suite/<name>/pNN/{meta.txt,response-1.json}; then run tools/experts.py on each pNN.
 cd "$(dirname "$0")/.."
@@ -26,6 +27,8 @@ T0=$(date +%s.%N)
 "${WRAP[@]}" "$EXE" -m "$M" --alias gpt-oss-20b --host "$IP" --port 8080 -t 6 -c 4096 --jinja --no-repack $EXTRA > server.log 2>&1 &
 until curl -sf "http://$IP:8080/health" >/dev/null 2>&1; do sleep 0.3; pgrep -f "[l]lama-server.*--alias gpt-oss-20b" >/dev/null || { echo "server died"; tail -5 server.log; exit 1; }; done
 LOAD=$(echo "$(date +%s.%N) - $T0" | bc)
+CGW=; SPID=$(pgrep -f "[l]lama-server.*--alias gpt-oss-20b" | head -1)
+if [ "$CAP" != none ]; then python3 tools/cgwatch.py "/sys/fs/cgroup$(cut -d: -f3 /proc/$SPID/cgroup)" "$OUT/cg.tsv" & CGW=$!; fi   # CPU time and stall counters of the capped group
 echo "== $NAME | cap $CAP | margin ${GGML_ROUTE_MARGIN:-0} | load ${LOAD}s"
 i=0
 while IFS= read -r PROMPT && [ $i -lt "$FIRST" ]; do
@@ -40,5 +43,5 @@ while IFS= read -r PROMPT && [ $i -lt "$FIRST" ]; do
   python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); t=r["timings"]; print("   p%s: prompt %d tok %.1fs | gen %d tok %.1fs %.2f tok/s | finish=%s | SSD %s MB" % (sys.argv[2], t["prompt_n"], t["prompt_ms"]/1000, t["predicted_n"], t["predicted_ms"]/1000, t["predicted_per_second"], r["choices"][0]["finish_reason"], sys.argv[3]))' "$D/response-1.json" "$i" "$MBR"
 done < "$PROMPTS"
 ./stop.sh >/dev/null
-kill $WATCH 2>/dev/null; wait $CATPID 2>/dev/null; rm -f "$FIFO"
+kill $WATCH $CGW 2>/dev/null; wait $CATPID 2>/dev/null; rm -f "$FIFO"
 for D in "$OUT"/p*; do python3 tools/experts.py "$D" > "$D/experts.txt" 2>&1 || echo "experts.py failed for $D"; done
