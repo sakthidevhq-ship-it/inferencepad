@@ -1,0 +1,1 @@
+cap=4G exe=./build/bin/llama-server load_s=16.487550360 max_tokens=400 req_start_ns=3432260745330 req_end_ns=3584320691309 ssd_mb=104747 margin=0 logging=light prompt=Compute 17 x 23 - 144 / 12. Show the steps briefly.

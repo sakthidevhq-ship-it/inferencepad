@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Which experts each generated token used, and whether each weight was already in RAM when it was needed.
-Needs a trace made with the residency patch (patches/apply_residency.py) via tools/memcap.sh with OUT=...
+Needs a trace made with the residency patch (patches/apply_residency.py) via tools/suite.sh or tools/memcap.sh with OUT=...
+What was in RAM comes from the exact B/A lines if the run had GGML_TRACE_RES=1 (slow), otherwise from the samples that
+tools/ramwatch.py took from outside the server (ram.bin; approximate, up to ~0.2 s old, and no data for non-expert weights).
 Usage: tools/experts.py <run dir>
 Writes <run dir>/picks.tsv   one row per token x layer x picked expert
        <run dir>/weights.tsv one row per token x layer x other weight (attention, router, output)
        <run dir>/experts.json totals used for charts
 State of a weight just before the step that needs it: full = all of it in RAM, none = nothing, partial = in between.
 (first and last 4 KiB page of an expert are shared with its neighbours, so >=99% counts as full and <=1% as none)"""
-import json, os, re, sys
+import bisect, json, os, re, struct, sys
 from collections import defaultdict, Counter
 
 d = sys.argv[1]
@@ -23,10 +25,12 @@ if not os.path.exists(tpath): tpath = os.path.join(d, "..", "trace.tsv")      # 
 for line in open(tpath):
     p = line.rstrip("\n").split("\t")
     if p[0] == "G":
-        cur = {"P": {}, "B": {}, "A": {}, "S": {}, "X": []} if t0 <= int(p[3]) <= t1 else None
+        cur = {"P": {}, "B": {}, "A": {}, "S": {}, "X": [], "PT": {}, "now": int(p[3])} if t0 <= int(p[3]) <= t1 else None
         if cur: graphs.append(cur)
     elif cur is not None and p[0] == "P" and len(p) >= 7:
-        cur["P"][p[3]] = (int(p[4]), int(p[5]), [int(x) for x in p[6].split(",") if x])
+        cur["P"][p[3]] = (int(p[4]), int(p[5]), [int(x) for x in p[6].split(",") if x]); cur["PT"][p[3]] = cur["now"]
+    elif cur is not None and p[0] == "N" and len(p) >= 7:
+        cur["now"] += int(p[6])                                   # estimated clock: run start + time of the steps so far
     elif cur is not None and p[0] == "S" and len(p) >= 7:
         cur["S"][int(p[3])] = (int(p[4]), int(p[5]), p[6])
     elif cur is not None and p[0] == "X" and len(p) >= 10:
@@ -36,6 +40,21 @@ for line in open(tpath):
 
 n_gen = max(1, min(len(graphs) - 1, resp["timings"]["predicted_n"] - 1))
 prompt, gen = graphs[:-n_gen], graphs[-n_gen:]
+
+# samples from tools/ramwatch.py: (sweep start, sweep end, percent in RAM per layer x expert)
+RAM = []; rpath = next((x for x in (os.path.join(d, "ram.bin"), os.path.join(d, "..", "ram.bin")) if os.path.exists(x)), None)
+if rpath:
+    raw = open(rpath, "rb").read(); REC = 16 + 24 * 32
+    RAM = [struct.unpack_from("<qq", raw, i) + (raw[i + 16:i + REC],) for i in range(0, len(raw) - REC + 1, REC)]
+RAM_T0 = [r[0] for r in RAM]; EXP_PAGES = 3231; stale_ms = []
+def sampled(layer, e, when):
+    """percent of this expert in RAM in the last sample of this layer taken before `when`, or None"""
+    i = bisect.bisect_right(RAM_T0, when) - 1
+    while i >= 0:
+        a, b, v = RAM[i]; ts = a + (b - a) * (layer + 0.5) / 24
+        if ts <= when: stale_ms.append((when - ts) / 1e6); return v[layer * 32 + e]
+        i -= 1
+    return None
 
 def state(tot, inn):
     f = inn / tot if tot else 0
@@ -58,7 +77,7 @@ loaded_layer = [0.0] * 24
 other = defaultdict(Counter); other_mb = defaultdict(lambda: [0.0, 0.0, 0.0])   # kind -> states ; [need, in before, loaded]
 last = {}                                              # (layer, expert) -> token index of last pick
 gap_stat = defaultdict(Counter)                        # gap bucket -> states
-tok_summary = []
+tok_summary = []; n_exact = n_sampled = n_unknown = 0
 def bucket(g):
     if g is None: return "first time"
     for hi, lab in ((1, "1"), (2, "2"), (4, "3-4"), (8, "5-8"), (16, "9-16"), (32, "17-32"), (64, "33-64")):
@@ -76,6 +95,11 @@ for t, g in enumerate(gen):
                 b = g["B"].get(("blk.%d.%s.weight" % (layer, k), e)); a = g["A"].get(("blk.%d.%s.weight" % (layer, k), e))
                 if b: tot += b[0]; inn += max(b[1], 0)
                 if a and b: aft += max(a[1] - max(b[1], 0), 0)
+            if not tot:
+                pct = sampled(layer, e, g["PT"].get(name, 0)) if RAM else None
+                if pct is None: n_unknown += 1
+                else: tot = EXP_PAGES; inn = round(EXP_PAGES * pct / 100); aft = tot - inn; n_sampled += 1
+            else: n_exact += 1
             s = state(tot, inn); gp = (t - last[(layer, e)]) if (layer, e) in last else None
             last[(layer, e)] = t
             usage[layer][e] += 1; st_layer[layer][s] += 1; ts[s] += 1; gap_stat[bucket(gp)][s] += 1
@@ -108,6 +132,7 @@ out = {"meta": meta, "n_tokens": n, "usage": usage, "state_by_layer": [dict(c) f
        "need_mb": need_mb, "need_mb_by_state": dict(st_mb), "loaded_mb_by_layer": loaded_layer,
        "other": {k: {"states": dict(v), "need_mb": other_mb[k][0], "in_before_mb": other_mb[k][1], "loaded_mb": other_mb[k][2]} for k, v in other.items()},
        "gap": {k: dict(v) for k, v in gap_stat.items()}, "tokens": tok_summary,
+       "residency": {"exact": n_exact, "sampled": n_sampled, "unknown": n_unknown, "sample_age_ms_median": (sorted(stale_ms)[len(stale_ms) // 2] if stale_ms else None)},
        "swaps": n_swaps, "swap_gap_mean": (sum(swap_gap) / len(swap_gap) if swap_gap else 0), "prompt_batches": [next(iter(g["P"].values()))[1] if g["P"] else 0 for g in prompt]}
 json.dump(out, open(os.path.join(d, "experts.json"), "w"))
 
@@ -116,6 +141,8 @@ S = out["state_total"]
 print("run: %s  cap=%s  %d generated tokens traced, %d expert picks (24 layers x 4 per token)" % (d, meta["cap"], n, tot_picks))
 print("prompt batches (tokens per run):", out["prompt_batches"])
 print("routing policy: margin=%s, %d of %d picks swapped for an expert already in RAM (%.1f%%), mean score given up %.2f" % (meta.get("margin", "0"), n_swaps, tot_picks, 100.0 * n_swaps / max(tot_picks, 1), out["swap_gap_mean"]))
+print("what was in RAM: %d picks checked exactly inside the server, %d taken from outside samples (median age %s ms), %d unknown" % (
+    n_exact, n_sampled, "%.0f" % out["residency"]["sample_age_ms_median"] if stale_ms else "-", n_unknown))
 print("\nexperts, state in RAM just before use:  full %.1f%%   partial %.1f%%   none %.1f%%" % (pc(S["full"], tot_picks), pc(S["partial"], tot_picks), pc(S["none"], tot_picks)))
 tin = sum(x[4] for x in tok_summary); tl = sum(x[5] for x in tok_summary)
 print("expert bytes needed %.0f MB/token; already in RAM %.1f%%; pulled in during the step %.0f MB/token" % (need_mb / n, pc(tin, need_mb), tl / n))
@@ -124,7 +151,7 @@ for k in ("attention", "router", "output"):
     v = out["other"].get(k)
     if v: c = v["states"]; tt = sum(c.values()); print("  %-10s full %5.1f%%  partial %5.1f%%  none %5.1f%% | bytes already in RAM %5.1f%% | %.1f MB needed per token" % (
         k, pc(c.get("full", 0), tt), pc(c.get("partial", 0), tt), pc(c.get("none", 0), tt), pc(v["in_before_mb"], v["need_mb"]), v["need_mb"] / n))
-print("\nper layer: distinct enct experts used | picks covered by the 4 / 8 / 16 most used | in RAM before: full / partial / none")
+print("\nper layer: distinct experts used | picks covered by the 4 / 8 / 16 most used | in RAM before: full / partial / none")
 for l in range(24):
     u = sorted(usage[l], reverse=True); tt = sum(u); c = st_layer[l]
     print("  layer %2d   %2d of 32 | %3.0f%% / %3.0f%% / %3.0f%% | %3.0f%% / %3.0f%% / %3.0f%%" % (l + 1, sum(1 for x in u if x), pc(sum(u[:4]), tt), pc(sum(u[:8]), tt), pc(sum(u[:16]), tt),

@@ -11,3 +11,4 @@ tools/memcheck
 prof/*/trace.tsv
 src.orig
 prof/suite/*/trace.tsv
+prof/suite/*/ram.bin

@@ -349,3 +349,33 @@ Model checksum fine afterwards. `tools/compare.py`, copied minutes before, came 
 The SSD power-saving kernel options discussed on 22 Nov are not on the boot line.
 
 - Time per token (tools/where.py), prompt 6 at 4 GB: normal 765 ms (experts 663, outside the steps 37); margin 0.1: 830 ms (experts 567, outside 207); margin 0.5: 576 ms (experts 332, outside 184). The routing check costs about 150-170 ms per token as written. Without it margin 0.5 would be roughly 2.3-2.4 tok/s (estimate).
+
+## 2026-11-25: logger moved out of the measurement
+
+Problem: the routing check asked Linux about 72 whole tensors every token (~150-170 ms), the exact before/after check cost
+~20 ms/token plus a barrier per weight step, and the trace file was charged to the capped cgroup.
+
+Changes
+- `tools/ramwatch.py`: separate process, outside the cap. Maps the GGUF, runs mincore over the 72 expert tensors in a loop,
+  writes percent-in-RAM per layer x expert to `/dev/shm/expert-ram` (768 bytes) and a timeline to `prof/suite/<run>/ram.bin`
+  (not in git). One sweep is 125-250 ms of one core (kernel cost ~70 ns/page; cachestat() is no faster).
+- patch: exact B/A lines only with `GGML_TRACE_RES=1` (suite: `EXACT=1`); P lines always; routing reads `GGML_ROUTE_RAMFILE`;
+  the barrier at the router step only when a margin is set.
+- `tools/suite.sh`: trace goes through a FIFO to `cat` outside the scope; starts/stops ramwatch.
+- `tools/experts.py`: without B/A lines, state of a pick = last ramwatch sample of that layer before the step
+  (step time estimated as run start + step durations).
+
+Prompt 6 ("17 x 23 - 144 / 12"), per generated token (tools/where.py):
+
+| run | tok/s | wall ms | experts | outside steps | SSD MB |
+|---|---|---|---|---|---|
+| light-ram (12G) | 10.93 | 92 | 44 | 4 | 0 |
+| light-4G-m0 | 1.37 | 734 | 671 | 5 | 505 |
+| exact-4G-m0 (EXACT=1) | 1.31 | 763 | 665 | 34 | 501 |
+| light-4G-m0.5 | 2.51 | 401 | 339 | 5 | 229 |
+
+Old logger, same prompt: normal 1.31 (outside 37 ms), margin 0.5 1.74 (outside 184 ms), in RAM 9.7-9.9.
+Margin 0.5: 113 tokens, 17.0% of picks swapped, mean score given up 0.21, answer 379 correct.
+Sampled vs exact state before use (same picks, separate runs): full 37.0 / partial 45.4 / none 17.6 vs 33.5 / 50.5 / 16.0;
+median sample age 142 ms, so the sampled view is a little optimistic.
+Not measured: a run with no trace and no watcher on this build (earlier build: 12.3 tok/s in RAM with no logging).
