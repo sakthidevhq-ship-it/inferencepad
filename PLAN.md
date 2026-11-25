@@ -128,3 +128,9 @@ Backlog
 
 Exploration (P2)
 - MoE vs looped transformers: possibly mimic or build a small looped model ourselves to see what it yields.
+
+Added later on 25 Nov 2026 (from Sakthi's comments)
+- Larger pages / fewer, larger loads. Today the file cache holds this model in 4 KB pages (FileHugePages 0) and the SSD read-ahead setting is 128 KB. Options: larger requests from inside the server (no sudo), or the server keeping its own expert cache in 2 MB pages, read with direct I/O, with its own eviction rule (ties to the cache policy replay).
+- More work per load ("tokens per load"): use each loaded expert for several tokens instead of one. Candidates: speculative decoding (a small draft model proposes k tokens, the big model checks them in one batch), several streams at once. Evidence so far: 2 tokens together need 151 experts, not 192; 4 need 215, not 384. Prompt batches at 4 GB run at about 3 tokens/sec against 1.3 for generation.
+- Read-ahead guess quality: test on paper with the pick logs before building (Sakthi: one path, accepted).
+- SSD holding the model: ESSENCORE NVME GEN3, 238.5G (nvme1n1). Ceiling not measured yet.
