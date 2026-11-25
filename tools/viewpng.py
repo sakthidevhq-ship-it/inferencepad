@@ -4,7 +4,7 @@ import json, sys, html
 d = json.load(open(sys.argv[1])); R = d["raw"]; title = sys.argv[3] if len(sys.argv) > 3 else "Current numbers"
 head = ["In RAM" if r["cap"] != "4G" and r["margin"] == "0" else "%s cap, %s" % (r["cap"], "normal routing" if r["margin"] == "0" else "prefer experts in RAM (margin %s)" % r["margin"]) for r in R]
 skip = {"RAM cap", "Routing margin", "Stalled on reads: at least one thread (% of time)", "Stalled on reads: every thread held up (% of time)"}
-groups = {"Tokens/sec": "Speed", "CPU: share of the 6 threads' time computing": "Where the time goes", "SSD read per token (MB)": "Experts: RAM or SSD", "Picks swapped by routing": "Output"}
+groups = {"Tokens/sec": "Speed", "CPU: share of the threads' time computing": "Where the time goes", "SSD read per token (MB)": "Experts: RAM or SSD", "Picks swapped by routing": "Output"}
 o = ['<meta charset="utf-8"><style>body{font:15px -apple-system,Helvetica,Arial,sans-serif;color:#1c1e21;background:#fff;margin:0;padding:28px 32px;width:980px}'
      'h2{margin:0 0 4px;font-size:21px}p{margin:0 0 16px;color:#5b616b}table{border-collapse:collapse;width:100%}th,td{padding:8px 12px;text-align:right;border-bottom:1px solid #e3e5e8}'
      'th{font-weight:600;vertical-align:bottom}td:first-child,th:first-child{text-align:left}tr.g td{background:#f3f5f8;font-weight:600;color:#3a4250;font-size:13px;text-align:left}'

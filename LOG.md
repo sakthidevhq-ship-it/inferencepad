@@ -480,3 +480,22 @@ CORRECTION: the "SSD ceiling" entry above (620-910 MB/s, "generation is already 
 Non-pool memory of the server is about 236 MB; attention+output+router need about 1 GB of file cache, so 2800 MB is near the largest pool at 4 GB.
 User CPU is 1.6-1.9 s/token with the pool: threads spin at the barrier while reads are in flight (not real work).
 Not explained: the 12G control is slower than the 4G run with the same pool.
+
+## 2026-11-25: benchmark setup is now 2 cores / 4 threads + 4 GB
+
+Decision (Sakthi). `tools/suite.sh` defaults: `CPUS=0-3 THREADS=4` -> server under `taskset -c 0-3` (cores 0 and 1 with their siblings, one L3), `-t 4`;
+ramwatch, cgwatch and the trace writer under `taskset -c 6-11`. Old setup: `CPUS=all THREADS=6`. meta.txt records cpus and threads.
+cpuset is not delegated to the user, hence taskset. Not a true 2-core machine: kernel threads and interrupts can still use other cores,
+and turbo frequency is higher with fewer active cores.
+
+P6, 179 tokens, same text in every run:
+
+| run | tok/s | ms/token | CPU ms/token user / system | SSD stall | SSD MB/token |
+|---|---|---|---|---|---|
+| env-ram-t4 (12G) | 9.29 | 108 | 428 / 2 | 0% | 0 |
+| env-ram-t2 (12G, 2 threads) | 8.47 | 118 | 233 / 2 | 0% | 0 |
+| env-4G-linux | 1.09 | 921 | 596 / 1000 | 55% | 506 |
+| env-4G-pool2800 | 2.20 | 456 | 1067 / 24 | 37% | 420 |
+
+For comparison, 6 threads unpinned: in RAM 10.5-11.7, 4G Linux 1.28-1.37, pool 2800 2.35.
+4 threads on 2 cores is only 10% faster than 2 threads in RAM, for almost twice the CPU time.

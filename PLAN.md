@@ -156,3 +156,5 @@ Claude: a result only counts if a later step uses it. Three possible users: the 
 The new one is the first. Cheap test, in RAM: 6 or 8 experts per token instead of 4, compare answers on the 10 prompts. Claude expects neutral or slightly worse, since the model was trained with 4; untested.
 
 Expert pool v1 built 25 Nov 2026 (`patches/apply_pool.py`, `POOL=<MB>`): own slots, direct reads, LRU. P6 at 4 GB: 2.35 tok/s against 1.28, same text. Next on top of it: all 10 prompts, better drop rules, routing that prefers experts in the pool, read-ahead.
+
+Benchmark setup decided 25 Nov 2026 (Sakthi): 2 cores / 4 threads + 4 GB RAM. Default in `tools/suite.sh` (`CPUS=0-3 THREADS=4`, taskset). This settles the backlog item "CPU thread limit as a benchmark setting". P6 baseline in this setup: in RAM 9.29 tok/s, 4 GB Linux 1.09, 4 GB expert pool 2.20.

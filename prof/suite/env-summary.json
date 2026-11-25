@@ -1,0 +1,341 @@
+{
+ "runs": [
+  "env-ram-t4/p06",
+  "env-ram-t2/p06",
+  "env-4G-linux/p06",
+  "env-4G-pool2800/p06"
+ ],
+ "rows": [
+  [
+   "RAM cap",
+   [
+    "12G",
+    "12G",
+    "4G",
+    "4G"
+   ]
+  ],
+  [
+   "CPUs / threads",
+   [
+    "0-3 / 4",
+    "0-3 / 2",
+    "0-3 / 4",
+    "0-3 / 4"
+   ]
+  ],
+  [
+   "Routing margin",
+   [
+    "0",
+    "0",
+    "0",
+    "0"
+   ]
+  ],
+  [
+   "Expert pool (MB)",
+   [
+    "0",
+    "0",
+    "0",
+    "2800"
+   ]
+  ],
+  [
+   "RAM at the end: own memory / file cache (MB)",
+   [
+    "236 / 11087",
+    "236 / 11078",
+    "236 / 3814",
+    "3034 / 1030"
+   ]
+  ],
+  [
+   "Tokens/sec",
+   [
+    "9.29",
+    "8.47",
+    "1.09",
+    "2.20"
+   ]
+  ],
+  [
+   "Output tokens",
+   [
+    "179",
+    "179",
+    "179",
+    "179"
+   ]
+  ],
+  [
+   "Load / prompt / generation (s)",
+   [
+    "17 / 5.6 / 19.2",
+    "11 / 6.1 / 21.0",
+    "17 / 27.8 / 163.5",
+    "15 / 19.6 / 81.0"
+   ]
+  ],
+  [
+   "Time per token (ms)",
+   [
+    "108",
+    "118",
+    "921",
+    "456"
+   ]
+  ],
+  [
+   "  of which expert steps (ms)",
+   [
+    "59",
+    "65",
+    "837",
+    "401"
+   ]
+  ],
+  [
+   "CPU: share of the threads' time computing",
+   [
+    "100%",
+    "100%",
+    "43%",
+    "60%"
+   ]
+  ],
+  [
+   "CPU time per token (ms, all threads)",
+   [
+    "430",
+    "236",
+    "1596",
+    "1091"
+   ]
+  ],
+  [
+   "  in the model's code / inside Linux (ms)",
+   [
+    "428 / 2",
+    "233 / 2",
+    "596 / 1000",
+    "1067 / 24"
+   ]
+  ],
+  [
+   "Memory stall / SSD stall, every thread (% of time)",
+   [
+    "0% / 0%",
+    "0% / 0%",
+    "20% / 55%",
+    "0% / 37%"
+   ]
+  ],
+  [
+   "Stalled on reads: every thread held up (% of time)",
+   [
+    "0%",
+    "0%",
+    "55%",
+    "37%"
+   ]
+  ],
+  [
+   "Stalled on reads: at least one thread (% of time)",
+   [
+    "0%",
+    "0%",
+    "56%",
+    "37%"
+   ]
+  ],
+  [
+   "SSD read per token (MB)",
+   [
+    "0",
+    "0",
+    "506",
+    "420"
+   ]
+  ],
+  [
+   "Experts per token: fully in RAM / partly / not at all",
+   [
+    "96 / 0 / 0 (sampled)",
+    "96 / 0 / 0 (sampled)",
+    "34 / 46 / 16 (sampled)",
+    "63 / 0 / 33"
+   ]
+  ],
+  [
+   "Expert bytes already in RAM",
+   [
+    "100%",
+    "100%",
+    "63%",
+    "66%"
+   ]
+  ],
+  [
+   "Picks swapped by routing",
+   [
+    "0.0%",
+    "0.0%",
+    "0.0%",
+    "0.0%"
+   ]
+  ],
+  [
+   "Answer vs baseline",
+   [
+    "baseline",
+    "same text",
+    "same text",
+    "same text"
+   ]
+  ]
+ ],
+ "raw": [
+  {
+   "name": "env-ram-t4/p06",
+   "cap": "12G",
+   "margin": "0",
+   "pool": "0",
+   "cpus": "0-3",
+   "threads": 4,
+   "tok_s": 9.288942416854443,
+   "tokens": 179,
+   "load_s": 16.910177914,
+   "prompt_s": 5.597479999999999,
+   "gen_s": 19.162568999999998,
+   "ms_tok": 107.6472063559322,
+   "exp_ms": 59.390587276836165,
+   "ssd_mb": 0.0,
+   "text": "**Steps**\n\n1. **Multiply**  \n   \\(17 \\times 23 = 391\\)\n\n2. **Divide**  \n   \\(144 \\div 12 = 12\\)\n\n3. **Subtract**  \n   \\(391 - 12 = 379\\)\n\n**Result:** \\(17 \\times 23 - 144 \\div 12 = \\boxed{379}\\)",
+   "finish": "stop",
+   "full": 96.0,
+   "partial": 0.0,
+   "none": 0.0,
+   "swapped": 0.0,
+   "in_ram_pct": 99.99793665531827,
+   "exact": false,
+   "anon_mb": 236.25,
+   "file_mb": 11086.65234375,
+   "user_ms": 427.5750564971752,
+   "sys_ms": 2.327508474576271,
+   "cpu_share": 99.98959665414995,
+   "cpu_ms": 429.9025649717514,
+   "mem_some": 0.0,
+   "mem_full": 0.0,
+   "io_some": 0.0,
+   "io_full": 0.0,
+   "answer": "baseline"
+  },
+  {
+   "name": "env-ram-t2/p06",
+   "cap": "12G",
+   "margin": "0",
+   "pool": "0",
+   "cpus": "0-3",
+   "threads": 2,
+   "tok_s": 8.467222880757575,
+   "tokens": 179,
+   "load_s": 11.033431252,
+   "prompt_s": 6.05879,
+   "gen_s": 21.022241,
+   "ms_tok": 118.09475981920903,
+   "exp_ms": 65.17742215254238,
+   "ssd_mb": 0.0,
+   "text": "**Steps**\n\n1. **Multiply**  \n   \\(17 \\times 23 = 391\\)\n\n2. **Divide**  \n   \\(144 \\div 12 = 12\\)\n\n3. **Subtract**  \n   \\(391 - 12 = 379\\)\n\n**Result:** \\(17 \\times 23 - 144 \\div 12 = \\boxed{379}\\)",
+   "finish": "stop",
+   "full": 96.0,
+   "partial": 0.0,
+   "none": 0.0,
+   "swapped": 0.0,
+   "in_ram_pct": 99.99793665531827,
+   "exact": false,
+   "anon_mb": 236.19140625,
+   "file_mb": 11078.046875,
+   "user_ms": 233.3856892655367,
+   "sys_ms": 2.1967062146892657,
+   "cpu_share": 100.00001067675045,
+   "cpu_ms": 235.5824011299435,
+   "mem_some": 0.0,
+   "mem_full": 0.0,
+   "io_some": 0.0,
+   "io_full": 0.0,
+   "answer": "same text"
+  },
+  {
+   "name": "env-4G-linux/p06",
+   "cap": "4G",
+   "margin": "0",
+   "pool": "0",
+   "cpus": "0-3",
+   "threads": 4,
+   "tok_s": 1.088863875333944,
+   "tokens": 179,
+   "load_s": 17.284029138,
+   "prompt_s": 27.836854,
+   "gen_s": 163.47314300000002,
+   "ms_tok": 920.8950858361583,
+   "exp_ms": 836.949818361582,
+   "ssd_mb": 505.625,
+   "text": "**Steps**\n\n1. **Multiply**  \n   \\(17 \\times 23 = 391\\)\n\n2. **Divide**  \n   \\(144 \\div 12 = 12\\)\n\n3. **Subtract**  \n   \\(391 - 12 = 379\\)\n\n**Result:** \\(17 \\times 23 - 144 \\div 12 = \\boxed{379}\\)",
+   "finish": "stop",
+   "full": 33.87078651685393,
+   "partial": 46.353932584269664,
+   "none": 15.775280898876405,
+   "swapped": 0.0,
+   "in_ram_pct": 63.342827037234095,
+   "exact": false,
+   "anon_mb": 236.25390625,
+   "file_mb": 3814.43359375,
+   "user_ms": 595.8235932203389,
+   "sys_ms": 1000.063604519774,
+   "cpu_share": 43.329554380976305,
+   "cpu_ms": 1595.8872033898303,
+   "mem_some": 19.568120226471198,
+   "mem_full": 19.56403073874617,
+   "io_some": 55.51673047415755,
+   "io_full": 55.414292027922436,
+   "answer": "same text"
+  },
+  {
+   "name": "env-4G-pool2800/p06",
+   "cap": "4G",
+   "margin": "0",
+   "pool": "2800",
+   "cpus": "0-3",
+   "threads": 4,
+   "tok_s": 2.1969446054611472,
+   "tokens": 179,
+   "load_s": 15.373816347,
+   "prompt_s": 19.649611,
+   "gen_s": 81.02161500000001,
+   "ms_tok": 456.1960642259887,
+   "exp_ms": 401.19173848022604,
+   "ssd_mb": 419.7188162076271,
+   "text": "**Steps**\n\n1. **Multiply**  \n   \\(17 \\times 23 = 391\\)\n\n2. **Divide**  \n   \\(144 \\div 12 = 12\\)\n\n3. **Subtract**  \n   \\(391 - 12 = 379\\)\n\n**Result:** \\(17 \\times 23 - 144 \\div 12 = \\boxed{379}\\)",
+   "finish": "stop",
+   "full": 62.79213483146067,
+   "partial": 0.1797752808988764,
+   "none": 33.02808988764045,
+   "swapped": 0.0,
+   "in_ram_pct": 65.50618597690678,
+   "exact": true,
+   "anon_mb": 3033.9375,
+   "file_mb": 1029.671875,
+   "user_ms": 1066.8386892655367,
+   "sys_ms": 23.715497175141245,
+   "cpu_share": 59.7635306892856,
+   "cpu_ms": 1090.554186440678,
+   "mem_some": 0.14113658198988363,
+   "mem_full": 0.14113658198988363,
+   "io_some": 36.88872315304804,
+   "io_full": 36.796609064863055,
+   "answer": "same text"
+  }
+ ]
+}

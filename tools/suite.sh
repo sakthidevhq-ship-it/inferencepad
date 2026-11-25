@@ -3,6 +3,8 @@
 # Usage: tools/suite.sh <name> <cap e.g. 4G | none> [max_tokens=400] [first N prompts=all]
 # Env:   ONLY="3 5 7" (run only these prompt numbers)   PROMPTS=prompts/set1.txt   GGML_ROUTE_MARGIN=<m> (prefer experts already in RAM; changes output)   EXTRA="<server flags>"
 #        POOL=<MB> (expert pool: the server keeps experts in its own slots and loads/drops them itself, see patches/apply_pool.py)
+#        CPUS=0-3 THREADS=4 (default: the benchmark device, 2 cores / 4 threads; the server is pinned to these logical CPUs with taskset.
+#          CPUS=all THREADS=6 gives the old setup with no pinning). The logging helpers are kept on CPUs 6-11, away from the server.
 #        EXACT=1 (also check what is in RAM inside the server before/after every step: exact, but slows the run)
 # Logging is kept out of the measurement: the trace goes through a pipe to a writer outside the RAM cap, and what is in RAM
 # CPU time and stall time come from tools/cgwatch.py (-> cg.tsv, needs a cap), and what is in RAM
@@ -17,21 +19,23 @@ rd() { echo $(( $(awk '{print $3}' /sys/block/$DISK/stat) / 2048 )); }
 ./stop.sh >/dev/null 2>&1; sleep 2
 python3 -c 'import os,sys; fd=os.open(sys.argv[1],os.O_RDONLY); os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)' "$M"
 rm -rf "$OUT"; mkdir -p "$OUT"
-FIFO=/tmp/suite-trace.$$; rm -f "$FIFO"; mkfifo "$FIFO"; cat "$FIFO" > "$OUT/trace.tsv" & CATPID=$!
+CPUS=${CPUS:-0-3}; THREADS=${THREADS:-4}; PIN=(); HELP=()
+if [ "$CPUS" != all ]; then PIN=(taskset -c "$CPUS"); HELP=(taskset -c 6-11); fi
+FIFO=/tmp/suite-trace.$$; rm -f "$FIFO"; mkfifo "$FIFO"; "${HELP[@]}" cat "$FIFO" > "$OUT/trace.tsv" & CATPID=$!
 export GGML_NODE_TRACE="$FIFO"; [ -n "$EXACT" ] && export GGML_TRACE_RES=1
 RAMF=/dev/shm/expert-ram; rm -f "$RAMF"
-python3 tools/ramwatch.py "$M" --shm "$RAMF" --log "$OUT/ram.bin" --interval 0.05 2> "$OUT/ramwatch.log" & WATCH=$!
+"${HELP[@]}" python3 tools/ramwatch.py "$M" --shm "$RAMF" --log "$OUT/ram.bin" --interval 0.05 2> "$OUT/ramwatch.log" & WATCH=$!
 until [ -s "$RAMF" ]; do sleep 0.1; kill -0 $WATCH 2>/dev/null || { echo "ramwatch died"; cat "$OUT/ramwatch.log"; exit 1; }; done
 export GGML_ROUTE_RAMFILE="$RAMF"
 [ -n "$POOL" ] && export GGML_EXPERT_POOL_MB="$POOL"
 WRAP=(); [ "$CAP" != none ] && WRAP=(systemd-run --user --scope --quiet --unit="suite-$$" -p MemoryMax="$CAP" -p MemorySwapMax=0)
 T0=$(date +%s.%N)
-"${WRAP[@]}" "$EXE" -m "$M" --alias gpt-oss-20b --host "$IP" --port 8080 -t 6 -c 4096 --jinja --no-repack $EXTRA > server.log 2>&1 &
+"${WRAP[@]}" "${PIN[@]}" "$EXE" -m "$M" --alias gpt-oss-20b --host "$IP" --port 8080 -t "$THREADS" -c 4096 --jinja --no-repack $EXTRA > server.log 2>&1 &
 until curl -sf "http://$IP:8080/health" >/dev/null 2>&1; do sleep 0.3; pgrep -f "[l]lama-server.*--alias gpt-oss-20b" >/dev/null || { echo "server died"; tail -5 server.log; exit 1; }; done
 LOAD=$(echo "$(date +%s.%N) - $T0" | bc)
 CGW=; SPID=$(pgrep -f "[l]lama-server.*--alias gpt-oss-20b" | head -1)
-if [ "$CAP" != none ]; then python3 tools/cgwatch.py "/sys/fs/cgroup$(cut -d: -f3 /proc/$SPID/cgroup)" "$OUT/cg.tsv" & CGW=$!; fi   # CPU time and stall counters of the capped group
-echo "== $NAME | cap $CAP | margin ${GGML_ROUTE_MARGIN:-0} | load ${LOAD}s"
+if [ "$CAP" != none ]; then "${HELP[@]}" python3 tools/cgwatch.py "/sys/fs/cgroup$(cut -d: -f3 /proc/$SPID/cgroup)" "$OUT/cg.tsv" & CGW=$!; fi   # CPU time and stall counters of the capped group
+echo "== $NAME | cap $CAP | cpus $CPUS, $THREADS threads | margin ${GGML_ROUTE_MARGIN:-0} | load ${LOAD}s"
 i=0
 while IFS= read -r PROMPT && [ $i -lt "$FIRST" ]; do
   [ -z "$PROMPT" ] && continue
@@ -41,7 +45,7 @@ while IFS= read -r PROMPT && [ $i -lt "$FIRST" ]; do
   R1=$(rd); M0=$(python3 -c "import time; print(time.monotonic_ns())")
   curl -s -m 3000 "http://$IP:8080/v1/chat/completions" -H "Content-Type: application/json" -d "$BODY" > "$D/response-1.json"
   M1=$(python3 -c "import time; print(time.monotonic_ns())"); MBR=$(( $(rd) - R1 ))
-  echo "cap=$CAP exe=$EXE load_s=$LOAD max_tokens=$N req_start_ns=$M0 req_end_ns=$M1 ssd_mb=$MBR margin=${GGML_ROUTE_MARGIN:-0} pool=${POOL:-0} logging=$([ -n "$EXACT" ] && echo exact || echo light) prompt=$PROMPT" > "$D/meta.txt"
+  echo "cap=$CAP cpus=$CPUS threads=$THREADS exe=$EXE load_s=$LOAD max_tokens=$N req_start_ns=$M0 req_end_ns=$M1 ssd_mb=$MBR margin=${GGML_ROUTE_MARGIN:-0} pool=${POOL:-0} logging=$([ -n "$EXACT" ] && echo exact || echo light) prompt=$PROMPT" > "$D/meta.txt"
   python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); t=r["timings"]; print("   p%s: prompt %d tok %.1fs | gen %d tok %.1fs %.2f tok/s | finish=%s | SSD %s MB" % (sys.argv[2], t["prompt_n"], t["prompt_ms"]/1000, t["predicted_n"], t["predicted_ms"]/1000, t["predicted_per_second"], r["choices"][0]["finish_reason"], sys.argv[3]))' "$D/response-1.json" "$i" "$MBR"
 done < "$PROMPTS"
 ./stop.sh >/dev/null
