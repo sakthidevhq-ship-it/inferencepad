@@ -25,12 +25,14 @@ if not os.path.exists(tpath): tpath = os.path.join(d, "..", "trace.tsv")      # 
 for line in open(tpath):
     p = line.rstrip("\n").split("\t")
     if p[0] == "G":
-        cur = {"P": {}, "B": {}, "A": {}, "S": {}, "X": [], "PT": {}, "now": int(p[3])} if t0 <= int(p[3]) <= t1 else None
+        cur = {"P": {}, "B": {}, "A": {}, "S": {}, "X": [], "M": {}, "PT": {}, "now": int(p[3])} if t0 <= int(p[3]) <= t1 else None
         if cur: graphs.append(cur)
     elif cur is not None and p[0] == "P" and len(p) >= 7:
         cur["P"][p[3]] = (int(p[4]), int(p[5]), [int(x) for x in p[6].split(",") if x]); cur["PT"][p[3]] = cur["now"]
     elif cur is not None and p[0] == "N" and len(p) >= 7:
         cur["now"] += int(p[6])                                   # estimated clock: run start + time of the steps so far
+    elif cur is not None and p[0] == "M" and len(p) >= 6:              # expert pool: ids found in the pool, ids loaded
+        cur["M"][p[2]] = (set(p[3].split(",")) - {""}, set(p[4].split(",")) - {""}, int(p[5]))
     elif cur is not None and p[0] == "S" and len(p) >= 7:
         cur["S"][int(p[3])] = (int(p[4]), int(p[5]), p[6])
     elif cur is not None and p[0] == "X" and len(p) >= 10:
@@ -95,6 +97,9 @@ for t, g in enumerate(gen):
                 b = g["B"].get(("blk.%d.%s.weight" % (layer, k), e)); a = g["A"].get(("blk.%d.%s.weight" % (layer, k), e))
                 if b: tot += b[0]; inn += max(b[1], 0)
                 if a and b: aft += max(a[1] - max(b[1], 0), 0)
+            if not tot and g["M"]:                                    # the pool knows exactly: a slice was in a slot, or it was loaded
+                ks = [g["M"].get("blk.%d.%s.weight" % (layer, k)) for k in EXP]; known = [x for x in ks if x]
+                if known: tot = EXP_PAGES; inn = round(EXP_PAGES * sum(1 for x in known if str(e) in x[0]) / len(known)); aft = tot - inn
             if not tot:
                 pct = sampled(layer, e, g["PT"].get(name, 0)) if RAM else None
                 if pct is None: n_unknown += 1

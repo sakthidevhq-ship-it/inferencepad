@@ -455,3 +455,28 @@ Random pieces of the model file, O_DIRECT, 1.5 GB per test, nothing else running
 Parallel or larger reads cannot speed loading up; only fewer MB per token can. Estimate with 750 MB/s + 90 ms compute:
 LRU on whole experts (379 MB/token in replay) ~1.7 tok/s, CRF (310 MB) ~2.0, Belady (203 MB) ~2.8. Not measured.
 Also: `ulimit -l` is 8 MB, so pinning with mlock is not available without raising limits (sudo); THP is madvise-only.
+
+## 2026-11-25: expert pool v1 (`patches/apply_pool.py`)
+
+Own memory pool for expert slices inside ggml: `GGML_EXPERT_POOL_MB=<n>` (suite: `POOL=<n>`). Slots of 4.21 MB (one slice of
+gate/up/down), anonymous memory with MADV_HUGEPAGE, O_DIRECT pread from the GGUF (file offset found via /proc/self/maps), LRU on slices,
+slices needed by the current step are never evicted. Thread 0 assigns slots before the barrier in `ggml_compute_forward_mul_mat_id`,
+then all threads share the reads, second barrier, then the maths reads from the slots (`ggml_xpool_ptr`, also used by tiled.cpp).
+Trace: `M 0 <tensor> <ids in pool> <ids loaded> <us>`; `tools/experts.py` uses it as the exact state. `tools/cgwatch.py` now also logs anon/file bytes.
+
+P6, 179 tokens, text identical to in RAM in every run:
+
+| run | tok/s | ms/token | Linux CPU ms/token | SSD MB/token | picks in pool / loaded (of 96) | prompt s | anon / file MB |
+|---|---|---|---|---|---|---|---|
+| all-4G-m0 (Linux page cache) | 1.28 | 783 | 1345 | 523 | 34 full, 44 partial, 18 none | 30.2 | - |
+| pool 2600, thread 0 reads alone | 2.09 | 479 | 18 | 481 | 58 / 38 | 15.3 | 2836 / 1229 |
+| pool 2600, all threads read | 2.13 | 471 | 31 | 483 | 58 / 38 | 16.2 | 2836 / 1228 |
+| pool 2800, all threads read | 2.35 | 426 | 27 | 421 | 63 / 33 | 15.2 | 3034 / 1030 |
+| pool 2600 under a 12G cap (control) | 1.88 | 533 | 21 | 481 | 58 / 38 | 18.8 | 2836 / 9039 |
+
+Read speed inside the pool (from M lines): 1231 MB/s with one reader, 1293 MB/s with six.
+CORRECTION: the "SSD ceiling" entry above (620-910 MB/s, "generation is already at the ceiling") was wrong. `tools/ssdceil.py` under-measures
+(likely Python overhead / 4 KiB buffer pages; not investigated). Real ceiling for 4.2 MB direct reads is about 1.3 GB/s.
+Non-pool memory of the server is about 236 MB; attention+output+router need about 1 GB of file cache, so 2800 MB is near the largest pool at 4 GB.
+User CPU is 1.6-1.9 s/token with the pool: threads spin at the barrier while reads are in flight (not real work).
+Not explained: the 12G control is slower than the 4G run with the same pool.

@@ -21,7 +21,7 @@ def load(d):
             cur["mb"] += int(p[9]) / 2048
             if "_exps" in p[5]: cur["exp"] += int(p[6])
     g = G[-(t["predicted_n"] - 1):]; n = len(g) - 1; w0, w1 = g[0]["s"], g[-1]["s"]; wall = (w1 - w0) / 1e6
-    o = {"name": d.replace("prof/suite/", ""), "cap": meta["cap"], "margin": meta.get("margin", "0"),
+    o = {"name": d.replace("prof/suite/", ""), "cap": meta["cap"], "margin": meta.get("margin", "0"), "pool": meta.get("pool", "0"),
          "tok_s": t["predicted_per_second"], "tokens": t["predicted_n"], "load_s": float(meta["load_s"]), "prompt_s": t["prompt_ms"] / 1000,
          "gen_s": t["predicted_ms"] / 1000, "ms_tok": wall / n, "exp_ms": sum(x["exp"] for x in g[:-1]) / 1e6 / n,
          "ssd_mb": sum(x["mb"] for x in g[:-1]) / n, "text": r["choices"][0]["message"].get("content") or "", "finish": r["choices"][0]["finish_reason"]}
@@ -33,6 +33,7 @@ def load(d):
         rows = [[int(x) for x in l.split("\t")] for l in open(cp) if l.count("\t") >= 5]; ts = [x[0] for x in rows]
         at = lambda when: rows[min(max(bisect.bisect_left(ts, when), 0), len(rows) - 1)]
         x, y = at(w0), at(w1); span = (y[0] - x[0]) / 1e3; d_ = [(y[i] - x[i]) for i in range(1, 6)]          # all in us
+        if len(x) >= 10: o.update(anon_mb=y[8] / 1048576, file_mb=y[9] / 1048576)
         if len(x) >= 8: o.update(user_ms=(y[6] - x[6]) / 1e3 / n, sys_ms=(y[7] - x[7]) / 1e3 / n)
         o.update(cpu_share=100.0 * d_[0] / (span * THREADS), cpu_ms=d_[0] / 1e3 / n, mem_some=100.0 * d_[1] / span, mem_full=100.0 * d_[2] / span,
                  io_some=100.0 * d_[3] / span, io_full=100.0 * d_[4] / span)
@@ -40,7 +41,8 @@ def load(d):
 R = [load(d) for d in dirs]; base = R[0]
 for r in R: r["answer"] = "baseline" if r is base else ("same text" if r["text"] == base["text"] else "different text")
 f = lambda k, fmt: [(fmt % r[k]) if k in r else "not measured" for r in R]
-rows = [("RAM cap", [r["cap"] for r in R]), ("Routing margin", [r["margin"] for r in R]),
+rows = [("RAM cap", [r["cap"] for r in R]), ("Routing margin", [r["margin"] for r in R]), ("Expert pool (MB)", [r["pool"] for r in R]),
+        ("RAM at the end: own memory / file cache (MB)", ["%.0f / %.0f" % (r["anon_mb"], r["file_mb"]) if "anon_mb" in r else "not measured" for r in R]),
         ("Tokens/sec", f("tok_s", "%.2f")), ("Output tokens", f("tokens", "%d")),
         ("Load / prompt / generation (s)", ["%.0f / %.1f / %.1f" % (r["load_s"], r["prompt_s"], r["gen_s"]) for r in R]),
         ("Time per token (ms)", f("ms_tok", "%.0f")), ("  of which expert steps (ms)", f("exp_ms", "%.0f")),

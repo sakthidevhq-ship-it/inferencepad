@@ -117,7 +117,7 @@ Decided with Sakthi on 25 Nov 2026. Bench track stays single user on one device.
 
 Next (P1)
 - Parallel reads of picked experts: when the router picks 4 experts, request all of them in a few large reads. First measure what the SSD can deliver when asked properly (today about 680 MB/s through page faults).
-  Measured 25 Nov (tools/ssdceil.py): 620-910 MB/s with direct reads. Generation at 4 GB already runs at about 670 MB/s, so parallel reads will not load faster. Gain must come from fewer MB per token.
+  Measured 25 Nov inside the expert pool: about 1.3 GB/s with direct reads, one reader or six (the 620-910 MB/s from tools/ssdceil.py was an under-measurement). Linux page faults managed about 670 MB/s.
 - Read-ahead for the next token on the cores that are free while a read is in flight (42% of picks repeat the previous token's pick).
 - Prompt processing at 4 GB (28-31 s against 3 s in RAM).
 
@@ -154,3 +154,5 @@ Open (Sakthi): can idle CPU buy better reasoning, e.g. by re-running earlier tok
 Idea (Sakthi, 25 Nov 2026): experts already in RAM at layer n are sitting idle for token k if the router did not pick them. Multiply anyway and get something out of it.
 Claude: a result only counts if a later step uses it. Three possible users: the answer itself (use more than 4 experts per token when the extra ones are in RAM), a stand-in for a missing expert (cache-aware routing, tested), a prediction of later picks (run-ahead, 94.8%).
 The new one is the first. Cheap test, in RAM: 6 or 8 experts per token instead of 4, compare answers on the 10 prompts. Claude expects neutral or slightly worse, since the model was trained with 4; untested.
+
+Expert pool v1 built 25 Nov 2026 (`patches/apply_pool.py`, `POOL=<MB>`): own slots, direct reads, LRU. P6 at 4 GB: 2.35 tok/s against 1.28, same text. Next on top of it: all 10 prompts, better drop rules, routing that prefers experts in the pool, read-ahead.
