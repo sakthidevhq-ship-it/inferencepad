@@ -523,3 +523,4 @@ Answers read by Claude: correct in all three settings on the 9 prompts that fini
 Small differences: P3 code lost its code fence at 6 and 8 and took 390 / 555 tokens against 124; P9 at 8 says LIMIT works in SQL Server (it does not).
 P4 (Hindi translation) never answers in any setting: 1000 tokens of reasoning, cut off. That is a baseline problem, not caused by this change.
 Reading: no visible gain and no visible damage; these prompts are too easy to show a reasoning gain. Cost in RAM is 24% / 39% of speed.
+The extra experts are not a rounding error: experts beyond the first 4 carry 22.7% of the blend at 6 and 35.7% at 8 (softmax over the picked scores, all layers and tokens).
