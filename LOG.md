@@ -506,3 +506,20 @@ Decision (Sakthi): for gpt-oss-20b the box we focus on is 2 cores / 4 threads + 
 (`tools/suite.sh` defaults, cap `4G`); in-RAM runs are the reference only. Earlier 6-thread unpinned numbers are not comparable.
 No new runs today. Status of every worklist step and backlog item is now in `PLAN.md` under "20b worklist" (status on 26 Nov 2026).
 Next: all 10 prompts in the focus box (in RAM, 4 GB Linux, 4 GB pool).
+
+## 2026-11-26: more experts per token (4 vs 6 vs 8), in RAM
+
+Sakthi's idea: experts already in RAM could be used for a token even if the router did not pick them. First check: does using more than 4 hurt or help at all?
+Setup: focus box CPU (CPUS=0-3, 4 threads), 12G cap (in RAM), all 10 prompts, 1000-token limit, `--override-kv gpt-oss.expert_used_count=int:6|8`.
+Runs `prof/suite/k4-ram`, `k6-ram`, `k8-ram`; answers side by side in `prof/suite/k-answers.md`.
+
+| experts per token | tok/s | CPU ms/token |
+|---|---|---|
+| 4 | 8.71 | 458 |
+| 6 | 6.60 | 604 |
+| 8 | 5.33 | 749 |
+
+Answers read by Claude: correct in all three settings on the 9 prompts that finished (P1-P3, P5-P10). Wording differs.
+Small differences: P3 code lost its code fence at 6 and 8 and took 390 / 555 tokens against 124; P9 at 8 says LIMIT works in SQL Server (it does not).
+P4 (Hindi translation) never answers in any setting: 1000 tokens of reasoning, cut off. That is a baseline problem, not caused by this change.
+Reading: no visible gain and no visible damage; these prompts are too easy to show a reasoning gain. Cost in RAM is 24% / 39% of speed.

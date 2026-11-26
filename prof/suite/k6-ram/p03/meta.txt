@@ -1,0 +1,1 @@
+cap=12G cpus=0-3 threads=4 exe=./build/bin/llama-server load_s=10.624921876 max_tokens=1000 req_start_ns=101513515897305 req_end_ns=101581562873045 ssd_mb=2 margin=0 pool=0 logging=light prompt=Write a Python function that returns the n-th Fibonacci number using a loop. Code only, no explanation.

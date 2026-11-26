@@ -1,0 +1,1 @@
+cap=12G cpus=0-3 threads=4 exe=./build/bin/llama-server load_s=18.038865998 max_tokens=1000 req_start_ns=101182663508531 req_end_ns=101209137379287 ssd_mb=0 margin=0 pool=0 logging=light prompt=Compute 17 x 23 - 144 / 12. Show the steps briefly.

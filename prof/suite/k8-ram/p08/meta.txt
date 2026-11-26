@@ -1,0 +1,1 @@
+cap=12G cpus=0-3 threads=4 exe=./build/bin/llama-server load_s=10.632917540 max_tokens=1000 req_start_ns=102586767696436 req_end_ns=102626816124131 ssd_mb=0 margin=0 pool=0 logging=light prompt=Explain what a page fault is in an operating system, in 3 sentences.

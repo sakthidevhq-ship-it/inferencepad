@@ -1,0 +1,1 @@
+cap=12G cpus=0-3 threads=4 exe=./build/bin/llama-server load_s=18.038865998 max_tokens=1000 req_start_ns=101263343231869 req_end_ns=101337808927816 ssd_mb=0 margin=0 pool=0 logging=light prompt=A SQL table orders(id, customer_id, amount, created_at). Write one query that returns the top 3 customers by total amount in 2025.

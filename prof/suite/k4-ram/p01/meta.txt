@@ -1,0 +1,1 @@
+cap=12G cpus=0-3 threads=4 exe=./build/bin/llama-server load_s=18.038865998 max_tokens=1000 req_start_ns=100883430432670 req_end_ns=100926120423017 ssd_mb=20 margin=0 pool=0 logging=light prompt=What is the difference between a GPU and an FPGA? Answer in 3 sentences.
