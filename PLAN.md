@@ -99,6 +99,47 @@ Notes
 - What will not carry over: 20b has 32 experts per layer, 120b has 128. The skew and the hit rates will differ, so 20b gives the method and the tools, not the numbers.
 - Needs sudo: installing `perf` (step 5), dropping the RAM cache between capped runs (step 8).
 
+Focus box for 20b (Sakthi, 26 Nov 2026): 2 cores / 4 threads + 4 GB RAM. Every 20b experiment and comparison is run and judged in this box (`tools/suite.sh` defaults, cap `4G`). In-RAM runs are the reference only. Numbers from the earlier 6-thread unpinned runs are not comparable.
+
+Status on 26 Nov 2026
+
+| # | Status | What exists |
+| - | ------ | ----------- |
+| 1 | Partly | SSD: about 1.3 GB/s with direct 4.2 MB reads. RAM speed and small random reads not measured |
+| 2 | Not run | Only 6 threads, and 2 vs 4 threads on 2 cores (8.47 vs 9.29 tok/s in RAM) |
+| 3 | Done | 87% of the file is expert weights |
+| 4 | Done | At load and per token (`tools/experts.py`, `tools/ramwatch.py`) |
+| 5 | Not run | `perf` needs sudo. Own per-step timing covers part of it |
+| 6 | Done | Pick trace per layer and token |
+| 7 | Partly | 10 prompts (`prompts/set1.txt`). Answers compared by eye, no scoring script |
+| 8 | Done | 8 GB 7.3 tok/s, 6 GB 3.4, 4 GB about 1.3 (6 threads) |
+| 9 | Partly | Pinning on paper only (`tools/replay.py`). Reorder and prefetch not run. Run instead: cache-aware routing, expert pool |
+| 10 | Not run | No flip tests |
+
+Backlog and ideas, status on 26 Nov 2026
+
+| Item | Status | Result so far |
+| ---- | ------ | ------------- |
+| Cache-aware routing | Run, 10 prompts, 6 threads | 2.16 against 1.31 tok/s; answers change |
+| Expert pool (own cache, larger pages) | Run, P6 only | 2.20 against 1.09 tok/s in the focus box, same text |
+| Parallel reads of picked experts | Run inside the pool | 2.13 against 2.09 with one reader |
+| SSD ceiling | Measured | About 1.3 GB/s |
+| CPU limit as a benchmark setting | Done | Default is 2 cores / 4 threads |
+| Cache drop rules | On paper | Replay only; pool uses least recently used |
+| Run-ahead with a stand-in expert | On paper | 94.8% of later picks stay the same |
+| Read-ahead for the next token | Not run | 42% of picks repeat the previous token's |
+| More tokens per load | Not run | Pick logs: 2 tokens together need 151 experts, not 192 |
+| Prompt processing at 4 GB | No dedicated run | Pool: 28 s to 20 s as a side effect |
+| Linux page-handling time | Not profiled (sudo) | Pool: 1,000 to 24 ms per token |
+| In-RAM experts first within a layer | Not run | |
+| More than 4 experts per token | Not run | |
+| Routing that prefers experts in the pool | Not built | |
+| CPU's direct access to RAM and SSD | Not run | |
+| Usage profile for the benchmark | Not done | |
+| MoE vs looped transformers | Not run | |
+
+Next: all 10 prompts in the focus box (in RAM, 4 GB Linux, 4 GB pool).
+
 ## Idea: cache-aware routing (from 22 Nov 2026)
 
 When the router picks its top 4 experts, nudge it toward experts that are already in RAM. Example: if the 4th-ranked expert is on the SSD only and the 5th-ranked is in RAM, take the 5th.

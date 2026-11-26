@@ -499,3 +499,10 @@ P6, 179 tokens, same text in every run:
 
 For comparison, 6 threads unpinned: in RAM 10.5-11.7, 4G Linux 1.28-1.37, pool 2800 2.35.
 4 threads on 2 cores is only 10% faster than 2 threads in RAM, for almost twice the CPU time.
+
+## 2026-11-26: focus box for 20b fixed; worklist status written down
+
+Decision (Sakthi): for gpt-oss-20b the box we focus on is 2 cores / 4 threads + 4 GB RAM. All 20b experiments are run and judged there
+(`tools/suite.sh` defaults, cap `4G`); in-RAM runs are the reference only. Earlier 6-thread unpinned numbers are not comparable.
+No new runs today. Status of every worklist step and backlog item is now in `PLAN.md` under "20b worklist" (status on 26 Nov 2026).
+Next: all 10 prompts in the focus box (in RAM, 4 GB Linux, 4 GB pool).
