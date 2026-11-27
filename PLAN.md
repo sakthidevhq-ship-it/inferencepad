@@ -132,13 +132,13 @@ Backlog and ideas, status on 26 Nov 2026
 | Prompt processing at 4 GB | No dedicated run | Pool: 28 s to 20 s as a side effect |
 | Linux page-handling time | Not profiled (sudo) | Pool: 1,000 to 24 ms per token |
 | In-RAM experts first within a layer | Not run | |
-| More than 4 experts per token | Not run | |
+| More than 4 experts per token | Run 26 Nov, in RAM | 6 / 8 experts: answers hold, no gain, 24% / 39% slower |
 | Routing that prefers experts in the pool | Not built | |
 | CPU's direct access to RAM and SSD | Not run | |
 | Usage profile for the benchmark | Not done | |
 | MoE vs looped transformers | Not run | |
 
-Next: all 10 prompts in the focus box (in RAM, 4 GB Linux, 4 GB pool).
+Next: see the ordered list in [STATUS.md](STATUS.md). First run is all 10 prompts in the focus box (in RAM, 4 GB Linux, 4 GB pool).
 
 ## Idea: cache-aware routing (from 22 Nov 2026)
 

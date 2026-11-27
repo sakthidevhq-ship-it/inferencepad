@@ -2,8 +2,10 @@
 
 Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and making it faster one change at a time.
 
+- Where things stand and what is next (read this first): [STATUS.md](STATUS.md)
 - Why and where this is going: [PLAN.md](PLAN.md)
-- What has been done and found so far, newest first: [LOG.md](LOG.md)
+- What has been done and found so far, dated entries: [LOG.md](LOG.md)
+- Independent review and feasibility maths (26 Nov 2026): [docs/review-2026-11-26.md](docs/review-2026-11-26.md)
 
 ## Machine
 

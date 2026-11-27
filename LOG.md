@@ -524,3 +524,11 @@ Small differences: P3 code lost its code fence at 6 and 8 and took 390 / 555 tok
 P4 (Hindi translation) never answers in any setting: 1000 tokens of reasoning, cut off. That is a baseline problem, not caused by this change.
 Reading: no visible gain and no visible damage; these prompts are too easy to show a reasoning gain. Cost in RAM is 24% / 39% of speed.
 The extra experts are not a rounding error: experts beyond the first 4 carry 22.7% of the blend at 6 and 35.7% at 8 (softmax over the picked scores, all layers and tokens).
+
+## 2026-11-27: three sessions collated; review saved; STATUS.md added
+
+No runs today; the ThinkPad was offline, so this was committed on the Mac clone.
+- New `STATUS.md`: one page with where things stand, the numbers that matter, what is and is not established, ordered next steps and open decisions.
+- New `docs/review-2026-11-26.md`: the independent review from the "InferencePad 0" session, which had not been saved anywhere. Holds the feasibility formulas, the replay at 16% and 10% cache sizes (LRU 46% and 17%), V4 Flash quant sizes and the reading list.
+- `PLAN.md`: the "more than 4 experts per token" backlog row now shows the 26 Nov result.
+Next: STATUS.md, "Next steps", from item 1.
