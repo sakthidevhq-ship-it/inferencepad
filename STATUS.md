@@ -12,6 +12,18 @@ Detail lives in [PLAN.md](PLAN.md) (ideas, worklist, backlog), [LOG.md](LOG.md) 
 - **Focus box for 20b:** 2 cores / 4 threads + 4 GB RAM (`tools/suite.sh` defaults). In-RAM runs are the reference only.
 - **Agreed order of work (Sakthi, 26 Nov):** make expert loading very good first; look at the compute cost when V4 Flash is reached.
 
+## The two directions
+
+Time per token splits into two terms (variables in "The model" below): `T = Tc + (1 - h) * E / R`.
+
+| | Direction 1: expert loading | Direction 2: the maths |
+|---|---|---|
+| Term it shrinks | `(1 - h) * E / R`, the wait for experts not in RAM | `Tc`, the compute time |
+| Levers | Raise hit rate `h` (eviction, pool-aware routing), raise read speed `R` (direct reads, file layout), hide reads behind compute (read-ahead, run-ahead) | Faster kernels, prefetch, huge pages, thread count, fewer bytes touched per token |
+| Worked on with | gpt-oss-20b under the 4 GB cap, now | DeepSeek V4 Flash, once reached |
+| Why that order | On capped 20b the wait is about 82% of a token and compute 18% | On V4 Flash compute is 42-64% of a 2 tok/s budget, so it caps speed at 3-4.7 tok/s whatever the cache does |
+| Next steps below | 1 to 8 | 9, plus the llm.asm notes in the reading list |
+
 ## Numbers that matter
 
 Focus box, prompt P6 only, output identical in every run (LOG.md, 25 Nov):
@@ -51,9 +63,48 @@ Machine constants: SSD about 1.3 GB/s with direct 4.2 MB reads; RAM delivers abo
 - **The cause of the RAM corruption.** memtest86+ passed. 640 MB is excluded at boot as a workaround.
 - **SSD dropouts.** The NVMe power-state kernel parameter suggested by the kernel was never applied (needs sudo).
 
+## The model: what to hit and what to expect
+
+From the review ([docs/review-2026-11-26.md](docs/review-2026-11-26.md), "Feasibility model"). Checked once: on the 20b pool run it predicts 0.413 s per token against 0.426 s measured.
+
+Per model:
+
+| Variable | Meaning |
+|---|---|
+| `L` | Layers |
+| `N` | Experts per layer |
+| `k` | Experts used per layer per token |
+| `s` | Bytes per expert |
+| `D` | Dense (non-expert) bytes kept in RAM |
+| `W` | Working memory |
+
+Per machine: `M` RAM, `R` SSD read speed (1.3 GB/s), `B` memory bandwidth (about 26 GB/s, calculated).
+
+| Quantity | Formula |
+|---|---|
+| Expert bytes per token | `E = L * k * s` |
+| Cache slots | `C = (M - D - W) / s` |
+| Cache as a share of all experts | `f = C / (L * N)` |
+| Cache depth in tokens | `d = C / (L * k)` |
+| Compute time per token | `Tc = (E + dense bytes touched) / B` |
+| Time per token at hit rate `h` | `T = Tc + (1 - h) * E / R` |
+| Hit rate needed for a target speed | `h* = 1 - (1/target - Tc) * R / E` |
+
+| | 20b at 4 GB | 120b | V4 Flash (82.5 GB quant) |
+|---|---|---|---|
+| `L` x `N`, `k` | 24 x 32, 4 | 36 x 128, 4 | 43 x 256, 6 |
+| `s` | 13.2 MB | 13.2 MB | ~6.9 MB |
+| `E` | 1.27 GB | 1.90 GB | 1.78 GB |
+| `C` | 216 | ~757 | ~1,090 |
+| `f` | 28% | 16% | 10% |
+| `d` | 2.25 tokens | 5.3 tokens | 4.2 tokens |
+| `Tc` | 0.09 s | 0.12 s | 0.21-0.32 s |
+
+What to hit: `h*` in the table below. What to expect: the replay of 20b traces gives LRU 66% / 46% / 17% at `f` = 28% / 16% / 10%, and 94% / 89% when matched by depth `d` instead. The real answer needs a trace from the real model (next step 8).
+
 ## End-goal arithmetic
 
-From the review; V4 Flash figures are derived from configs, not measured.
+V4 Flash figures are derived from configs, not measured.
 
 | | gpt-oss-120b | DeepSeek V4 Flash (82.5 GB quant) |
 |---|---|---|
@@ -80,6 +131,20 @@ A realistic V4 Flash target on this laptop is nearer 1 token/sec than 2.
 10. **Apply the NVMe power-state parameter** and check `dmesg` for resets after each suite. Needs sudo.
 
 Offered and not yet decided: put the feasibility formulas into `tools/` as a script that takes a model config and a pick trace.
+
+## Reading list
+
+Notes on each are in the review, under "Reading list".
+
+Direction 1 (expert loading), in reading order:
+
+1. Mixture of Cache-Conditional Experts, https://arxiv.org/abs/2412.00099. Closest to this setup; the gentle routing rule in step 6 comes from it.
+2. CECAR, https://arxiv.org/abs/2611.20119. Routing and eviction as one problem; how to test quality with a simulated cache.
+3. llama.cpp discussion #28187 and PR #26003. Counter-evidence to the pool, and file layout with each expert contiguous.
+4. HOBBIT, https://arxiv.org/abs/2411.01433. On a miss, use a low-precision copy.
+5. Fate, https://arxiv.org/abs/2502.12224. Predicting later layers' experts.
+
+Direction 2 (the maths): no reading list has been built yet. The only material so far is https://github.com/alesha-pro/llm.asm, compared on 29 Nov: `shared/matmul.asm` (prefetch in the matrix kernel), `shared/threads.asm` with its issue #38 (idle threads spinning), `scripts/verify_ref.py` (parity check against a reference). It runs a 0.6 GB dense model in RAM, so only the kernel ideas carry over.
 
 ## Decisions waiting on Sakthi
 
