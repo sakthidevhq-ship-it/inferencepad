@@ -100,7 +100,7 @@ Notes
 - Steps 1-5 are understanding, 6-8 are the tools the whole project depends on, 9 is the first real optimisation.
 - Why do step 9 on 20b at all: a run takes minutes on an 11.6 GB file. On 120b every experiment starts with 63 GB.
 - What will not carry over: 20b has 32 experts per layer, 120b has 128. The skew and the hit rates will differ, so 20b gives the method and the tools, not the numbers.
-- Needs sudo: installing `perf` (step 5), dropping the RAM cache between capped runs (step 8).
+- Needs sudo: installing `perf` (step 5). Dropping the RAM cache between capped runs (step 8) turned out not to need it: `tools/suite.sh` drops the model file from the cache itself.
 
 Focus box for 20b (Sakthi, 26 Nov 2026): 2 cores / 4 threads + 4 GB RAM. Every 20b experiment and comparison is run and judged in this box (`tools/suite.sh` defaults, cap `4G`). In-RAM runs are the reference only. Numbers from the earlier 6-thread unpinned runs are not comparable.
 
@@ -150,7 +150,7 @@ Backlog and ideas, status on 26 Nov 2026
 
 Open observations, never followed up: model CPU time rises under the cap and with the pool (510 to 774 to about 1,600 ms per token; spinning threads is a guess). The 12 GB pool control ran slower than the 4 GB run. No zero-logging run on the current build (an earlier build did 12.3 against 10.9 tok/s). Whether the watcher process slows the server. P5 baseline answer ends "Neptun".
 
-Next: see the ordered list in [STATUS.md](STATUS.md). First run is all 10 prompts in the focus box (in RAM, 4 GB Linux, 4 GB pool).
+Next: see the ordered list in [STATUS.md](STATUS.md).
 
 ## Idea: cache-aware routing (from 22 Nov 2026)
 
