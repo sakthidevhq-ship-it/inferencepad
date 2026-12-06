@@ -23,22 +23,26 @@ Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and makin
 
 | Path | What | In git |
 |---|---|---|
+| `STATUS.md`, `PLAN.md`, `LOG.md`, `docs/` | The pages linked at the top | yes |
 | `start.sh`, `stop.sh` | start/stop `llama-server` on the Tailscale address, port 8080 | yes |
 | `bench.py` | three fixed prompts, appends tokens/sec to `bench.csv` | yes |
 | `bench.csv` | every benchmark row ever recorded | yes |
 | `build.sh` | builds llama.cpp from source with native CPU flags | yes |
 | `llama-b12554/` | prebuilt llama.cpp (CPU), the baseline binary | no |
 | `src/`, `build/` | llama.cpp source at tag `b12554` and the native build | no |
-| `models/` | GGUF files | no |
-| `tools/` | Experiment and analysis tools (table below), plus RAM fault diagnostics (`cachecheck.py`, `badpages.py`, `memcheck.c`, `devmemtest.py`), `fetch-direct.sh` (verified download), `diffgguf.py`, `apply-memmap.py` | yes |
-| `patches/` | The llama.cpp edits, kept as scripts because `src/` is not in git | yes |
+| `models/` | GGUF files: the clean 20b file, and the corrupt first download kept for the bit-flip test (PLAN.md, "Come back to") | no |
+| `tools/` | Experiment and analysis tools (table below). Started by the suite itself: `cgwatch.py`, `ramwatch.py`. Charts: `expertchart.py`, `viewpng.py`. From before the suite (22 Nov): `memcap.sh`, `profile.py`, `memrun.sh`, `timeline.sh`, `loadcheck.sh`, `smaps.py`. Also `compare.py` (suites side by side), `fetch-direct.sh` (verified download), `diffgguf.py`. RAM fault diagnostics: `cachecheck.py`, `badpages.py`, `ramcover.py`, `memcheck.c`, `devmemtest.py`, `devmemfill.py`, `diag-root.sh`. Boot exclusion of the faulty range: `apply-memmap.py`, `set-memmap.py`, `grub-dryrun.sh` | yes, except the compiled `tools/memcheck` |
+| `patches/` | The llama.cpp edits, kept as scripts because `src/` is not in git. `node-trace.patch` is the resulting diff; each script rewrites it | yes |
 | `prompts/set1.txt` | The 10 test prompts, P1 to P10 (labels in `set1.labels`) | yes |
-| `prof/suite/` | One folder per run | summaries yes, traces and RAM dumps no |
+| `prof/suite/` | One folder per run | per-prompt results and summaries yes; `trace.tsv`, `ram.bin` and logs no |
+| `prof/p1-*/` | Single-prompt runs on P1 from 22-23 Nov, before the suite existed | yes, except `trace.tsv` |
+| `diag/` | Outputs of the RAM fault diagnostics, 20-22 Nov (LOG.md, 2026-11-20 and 2026-11-22) | yes |
+| `server.log`, `server.conf` | Log and settings of the last server start (`start.sh`; the suite also writes `server.log`) | no |
 
 ## Rebuild from scratch
 
 ```bash
-mkdir -p models
+mkdir -p models src   # build.sh unpacks the source into src/
 # prebuilt llama.cpp
 curl -sL https://github.com/ggml-org/llama.cpp/releases/download/b12554/llama-b12554-bin-ubuntu-x64.tar.gz | tar xz
 # model, 11.6 GB, written with direct I/O and checksum-verified
@@ -80,7 +84,7 @@ Output lands in `prof/suite/<name>/` (`trace.tsv`, `cg.tsv`, `ram.bin`, one `pNN
 
 | Tool | Use |
 |---|---|
-| `tools/experts.py <run dir>` | Which experts each token used and whether each was in RAM. Run on each `pNN` first |
+| `tools/experts.py <run dir>` | Which experts each token used and whether each was in RAM. The suite runs it on each `pNN` when it finishes (output in `pNN/experts.txt`) |
 | `tools/summary.py <baseline pNN> <pNN> ...` | One table of the main numbers, runs as columns |
 | `tools/matrix.py <baseline suite> <suite> ...` | Whole suites compared prompt by prompt, with answers |
 | `tools/where.py <pNN>` | Where the time went per generated token |
@@ -88,7 +92,7 @@ Output lands in `prof/suite/<name>/` (`trace.tsv`, `cg.tsv`, `ram.bin`, one `pNN
 | `tools/replay.py <run dir> [slots]` | Replay a pick trace through cache policies |
 | `tools/sweep.sh <cap> "<margins>"` | Routing-margin sweep |
 | `tools/ggufmap.py <file.gguf>` | What is in the model file, by kind |
-| `tools/ssdceil.py` | SSD speed test. It under-measures; the pool's own trace gives the real 1.3 GB/s |
+| `tools/ssdceil.py <file.gguf>` | SSD speed test. It under-measures; the pool's own trace gives the real 1.3 GB/s |
 
 `start.sh`, `stop.sh` and `bench.py` are the 20 Nov setup (prebuilt binary, 6 threads, three prompts). They are kept for serving the model, not for experiments. `start.sh` does not pass `--no-repack`; the recorded `bench.csv` baseline was taken that way on a swapping machine.
 
