@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 1 Dec 2026. Read this first; it is the one page that says where the project stands and what comes next.
+Last updated: 6 Dec 2026 (next steps 1 to 3; the rest is as of 1 Dec). Read this first; it is the one page that says where the project stands and what comes next.
 
 | For | Go to |
 |---|---|
@@ -165,9 +165,9 @@ The ceiling is not reachable: it needs the whole model in RAM, and V4 Flash is 8
 
 | # | Implement | Learn |
 |---|---|---|
-| 1 | **Fix the prompt set.** Pin the date in the template; raise the token cap until every prompt answers (P2 and P4 produce no answer today; P4 fails even at 1,000 tokens) | Whether runs on different days can be compared at all |
-| 2 | **All 10 prompts in the focus box** on three profiles: in RAM, 4 GB Linux, 4 GB pool. About an hour | Whether "same text" holds for the pool beyond P6 |
-| 3 | **Noise floor.** Baseline twice, any lossy variant three times, interleaved. Add a `-t 3` run to check for spinning threads | How big a difference has to be before it means anything |
+| 1 | **Done 6 Dec** (LOG.md): date fixed to 2026-11-26 in the template; P4 reworded (it was stuck repeating one phrase, so no token cap would have helped); default cap now 1,000 tokens. Was: **Fix the prompt set.** Pin the date in the template; raise the token cap until every prompt answers (P2 and P4 produce no answer today; P4 fails even at 1,000 tokens) | Whether runs on different days can be compared at all |
+| 2 | **Running since 6 Dec** (`tools/noise.sh nf`, first three suites). **All 10 prompts in the focus box** on three profiles: in RAM, 4 GB Linux, 4 GB pool. About an hour | Whether "same text" holds for the pool beyond P6 |
+| 3 | **Running since 6 Dec** (same queue, about 6 hours). **Noise floor.** Baseline twice, any lossy variant three times, interleaved. Add a `-t 3` run to check for spinning threads | How big a difference has to be before it means anything |
 | 4 | **Quality measure for lossy changes.** Sakthi's bar (25 Nov): compare experts picked against the baseline, and "high level correctness ... is good enough". The review asks for more: KL and top-1 agreement under teacher forcing, with random-swap and drop-the-4th-expert controls. Which bar applies is an open decision | How to tell that a routing change hurt |
 | 5 | **Better eviction in the pool.** Recency + frequency first; llama.cpp's GPU expert cache (`--moe-cache-mib`) already has such a rule to imitate | How much `h` moves at 216 slots, and at 77 slots where the rule matters most |
 | 6 | **Pool-aware routing, the gentle way.** Bonus on in-pool experts, re-rank, never touch the top one or two picks. Deliverable: the speed-against-quality curve Sakthi asked for on 22 Nov, one point per setting (margins 0, 0.1, 0.25, 0.5, 1.0; only 0.1 and 0.5 have ever run) | The trade-off, seen directly |

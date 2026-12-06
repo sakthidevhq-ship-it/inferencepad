@@ -33,7 +33,8 @@ Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and makin
 | `models/` | GGUF files: the clean 20b file, and the corrupt first download kept for the bit-flip test (PLAN.md, "Come back to") | no |
 | `tools/` | Experiment and analysis tools (table below). Started by the suite itself: `cgwatch.py`, `ramwatch.py`. Charts: `expertchart.py`, `viewpng.py`. From before the suite (22 Nov): `memcap.sh`, `profile.py`, `memrun.sh`, `timeline.sh`, `loadcheck.sh`, `smaps.py`. Also `compare.py` (suites side by side), `fetch-direct.sh` (verified download), `diffgguf.py`. RAM fault diagnostics: `cachecheck.py`, `badpages.py`, `ramcover.py`, `memcheck.c`, `devmemtest.py`, `devmemfill.py`, `diag-root.sh`. Boot exclusion of the faulty range: `apply-memmap.py`, `set-memmap.py`, `grub-dryrun.sh` | yes, except the compiled `tools/memcheck` |
 | `patches/` | The llama.cpp edits, kept as scripts because `src/` is not in git. `node-trace.patch` is the resulting diff; each script rewrites it | yes |
-| `prompts/set1.txt` | The 10 test prompts, P1 to P10 (labels in `set1.labels`) | yes |
+| `prompts/set2.txt` | The 10 test prompts, P1 to P10 (labels in `set1.labels`). `set1.txt` is the set used up to 26 Nov; set 2 differs only in P4, which adds "Give only the translation." because the old P4 never answered | yes |
+| `prompts/template-20b-2026-11-26.jinja` | The model's own prompt template with "Current date" fixed to 2026-11-26. The suite passes it to the server, so the text of a run does not depend on the day it was made | yes |
 | `prof/suite/` | One folder per run | per-prompt results and summaries yes; `trace.tsv`, `ram.bin` and logs no |
 | `prof/p1-*/` | Single-prompt runs on P1 from 22-23 Nov, before the suite existed | yes, except `trace.tsv` |
 | `diag/` | Outputs of the RAM fault diagnostics, 20-22 Nov (LOG.md, 2026-11-20 and 2026-11-22) | yes |
@@ -70,7 +71,7 @@ patches/apply_trace.py && patches/apply_residency.py && patches/apply_pool.py
 Everything on 20b is run and judged in the focus box: 2 cores / 4 threads + 4 GB RAM. Those are the defaults of `tools/suite.sh`.
 
 ```bash
-tools/suite.sh <name> <cap> [max_tokens=400] [first N prompts]
+tools/suite.sh <name> <cap> [max_tokens=1000] [first N prompts]
 tools/suite.sh ram-ref 12G                 # in-RAM reference (12G, not "none": see rules)
 tools/suite.sh linux-4G 4G                 # Linux page cache under the cap
 POOL=2800 tools/suite.sh pool-4G 4G        # expert pool of 2,800 MB
@@ -78,13 +79,15 @@ ONLY="6" POOL=2800 tools/suite.sh quick 4G # one prompt, for a quick check
 GGML_ROUTE_MARGIN=0.5 tools/suite.sh routed 4G   # cache-aware routing; changes the output
 ```
 
-Other settings: `EXACT=1` (exact in-RAM state per step, slower), `CPUS=all THREADS=6` (the old unpinned setup), `EXTRA="<server flags>"`.
+Other settings: `TEMPLATE=model` (the template inside the model file, with today's date), `PROMPTS=prompts/set1.txt` (the old prompt set), `EXACT=1` (exact in-RAM state per step, slower), `CPUS=all THREADS=6` (the old unpinned setup), `EXTRA="<server flags>"`.
 
 Output lands in `prof/suite/<name>/` (`trace.tsv`, `cg.tsv`, `ram.bin`, one `pNN/` per prompt). Then:
 
 | Tool | Use |
 |---|---|
 | `tools/experts.py <run dir>` | Which experts each token used and whether each was in RAM. The suite runs it on each `pNN` when it finishes (output in `pNN/experts.txt`) |
+| `tools/suitesum.py <suite> [<suite> ...]` | Per prompt: tokens, tokens/sec, prompt seconds, finish reason, and whether the text is identical to the first suite. Totals per suite |
+| `tools/noise.sh <tag>` | Queue of repeated suites for the noise floor (in RAM, 4 GB Linux, 4 GB pool, routing margin 0.5, 3 threads). Run detached; progress in `prof/suite/<tag>-queue.log`; restarts where it stopped |
 | `tools/summary.py <baseline pNN> <pNN> ...` | One table of the main numbers, runs as columns |
 | `tools/matrix.py <baseline suite> <suite> ...` | Whole suites compared prompt by prompt, with answers |
 | `tools/where.py <pNN>` | Where the time went per generated token |
@@ -113,7 +116,7 @@ curl http://<thinkpad-ip>:8080/v1/chat/completions -H "Content-Type: application
 1. Change one thing, run it in the focus box, write the result and what was learned in `LOG.md`.
 2. A speed number only counts alongside a check of the output against the baseline.
 3. The hardware is fixed. No upgrades.
-4. Compare only runs made on the same day. The date sits in the prompt template and changes the picks. (Fixing this is the first next step.)
+4. Runs made up to 26 Nov can only be compared within one day: the date sat in the prompt template and changed the text. Since 6 Dec the suite fixes the date to 2026-11-26 (checked: P1, P3, P5 and P6 reproduce the 26 Nov text exactly), so runs from different days are comparable as long as they use the same template and prompt set (both are recorded in `meta.txt`).
 5. Collect picks in RAM, not under the cap. Picks do not depend on the cap, and an in-RAM run takes a minute against eight.
 6. Use a 12 GB cap for in-RAM runs, not "none". The 25 Nov outage hit seconds into an uncapped run.
 7. One fresh server per run; the suite restarts it and drops the model from the file cache first.

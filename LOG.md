@@ -559,3 +559,23 @@ Numbers from the threads not logged before:
 - Router score gap: typically 0.68 between the 1st and 4th pick, 3.11 between the 1st and 32nd.
 - In RAM, attention is 18 ms of an 87 ms token, experts 43 ms, output layer 21 ms. At 4 GB attention is 30 ms of 733 ms.
 - About 128,000 page faults per token at 4 GB on Linux (500 MB in 4 KB pages).
+
+## 2026-12-06: prompt set fixed (date pinned, P4 reworded); housecleaning; noise-floor queue started
+
+Step 1 of STATUS.md "Next steps". All checks in RAM, focus-box CPU setup (cores 0-3, 4 threads, 12G cap).
+
+- The date changes the text: P6 run today with the model's own template differs from `k4-ram` (26 Nov), same token count (179).
+- Fix: `prompts/template-20b-2026-11-26.jinja` is the template read from the running server (`/props`) with one change, `strftime_now("%Y-%m-%d")` -> `"2026-11-26"`. `tools/suite.sh` passes it with `--chat-template-file` by default (`TEMPLATE=model` for the old behaviour).
+  Check: with it, P1, P3, P5 and P6 give exactly the `k4-ram` answer and reasoning (343, 124, 139, 179 tokens). So runs from now on can be compared with each other and with `k4-ram`.
+- P4 (Hindi translation) was not short of tokens. Its reasoning ends in one phrase repeated without end ("यात्रा पर हैं" or "यात्रा पर हैं" or ...), so no cap would have produced an answer.
+  Tried at 1,000 tokens: the same sentence with "Give only the translation." answers in 258 tokens; a shorter Hindi sentence answers in 198; French answers in 352; Spanish gets stuck the same way.
+  Taken: the first (`prompts/set2.txt`, now the suite default; `set1.txt` kept for the old runs). The other nine prompts are unchanged.
+- P2 answered once the cap was 1,000 (734 tokens in `k4-ram`); default cap is now 1,000. Longest answer in the set is P2.
+- Speed today is lower than on 26 Nov in the same setup: P4+P6 smoke run 7.9 tok/s, `k4-ram` 8.7-8.8 on P6. Not explained; platform profile is `balanced`, CPU 65-68 C before the run. The noise-floor runs below are meant to size this.
+
+New tools: `tools/suitesum.py` (one suite in numbers, text compared with a reference suite), `tools/noise.sh` (the queue below).
+
+Housecleaning (done by a subagent, commits `c08620d`, `de27ba6`, `850a873`): six diagnostic outputs moved from the repo root to `diag/` with their references updated; README layout and tools tables brought in line with the tracked files; two stale lines in PLAN.md. ThinkPad, Mac clone and worktree in sync.
+Left open by it: prompt-processing time at 4 GB is quoted as 28-31, 28-32 and 28-37 s in different places; the stored responses say 28.1-43.6 s (`all-4G-m0`) and 26.0-36.8 s (`all-4G-m0.5`). To be replaced by today's numbers.
+
+Started 16:53: `tools/noise.sh nf` (detached). Suites in order, all 10 prompts each: ram-1, linux-1, pool-1 (these three are step 2), m05-1, ram-2, pool-2, m05-2, ram-t3, linux-2, m05-3, pool-t3, ram-3. Progress in `prof/suite/nf-queue.log`. Results to follow in the next entry.
