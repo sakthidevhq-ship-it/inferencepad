@@ -6,8 +6,8 @@ Order: 22 Nov and 20 Nov entries come first (newest first), then from 23 Nov onw
 ## 2026-11-22 (memtest and CPU tests): the "bad" RAM holds data fine when the CPU writes it
 
 - memtest86+ (user ran it from the boot menu): PASS banner after the first pass, 0 errors, 15.2 GB tested. 15.2 GB is all usable RAM (16 GB minus graphics and firmware), so it included the range Linux excludes.
-- `tools/devmemtest.py` (root, via `/dev/mem`, only inside the excluded range): wrote model bytes, inverted model bytes, 00, FF, AA, 55 into the 210 known-bad pages and 210 control pages, 3 rounds, read back at 0 s, 2 s, 20 s, cached and uncached mappings. **0 mismatches.** Output: `devmemtest-2026-11-22.txt`.
-- `tools/devmemfill.py`: filled the whole excluded 640 MB with model bytes (each known-bad page holding the bytes it had when it was caught), reread at 0, 30, 150, 270 s; then the same inverted. **0 mismatching pages.** Output: `devmemfill-2026-11-22.txt`.
+- `tools/devmemtest.py` (root, via `/dev/mem`, only inside the excluded range): wrote model bytes, inverted model bytes, 00, FF, AA, 55 into the 210 known-bad pages and 210 control pages, 3 rounds, read back at 0 s, 2 s, 20 s, cached and uncached mappings. **0 mismatches.** Output: `diag/devmemtest-2026-11-22.txt`.
+- `tools/devmemfill.py`: filled the whole excluded 640 MB with model bytes (each known-bad page holding the bytes it had when it was caught), reread at 0, 30, 150, 270 s; then the same inverted. **0 mismatching pages.** Output: `diag/devmemfill-2026-11-22.txt`.
 
 So the memory cells in the "bad" zone store CPU-written data correctly, including the exact data that was seen corrupted. The 20 Nov `memcheck.c` run (CPU-written, found nothing) fits too.
 
@@ -93,7 +93,7 @@ Findings:
 - Boot setting changed from `memmap=128M$0x3ea000000` to `memmap=640M$0x3d0000000` with `tools/set-memmap.py` (replaces the old value, keeps the previous files as `.bak-prev`; untouched originals still in `.bak-ramfix`). Recovery, memtest and Windows entries unchanged.
 - After reboot the kernel reserves `0x3d0000000-0x3f7ffffff` (15.25 to 15.87 GiB). Linux now has 13.73 GiB (was 14.2).
 - `tools/badpages.py`, 3 passes: 0 bad pages. Model sha256 through the RAM cache: correct 3 times out of 3.
-- New `tools/ramcover.py`: scans several files and reports how much physical RAM was actually compared. Clean model, corrupt copy, clean model again: **0 bad pages, 11.82 GiB of distinct physical RAM tested = 86% of what Linux can use**. Output in `ramcover-2026-11-22.txt`.
+- New `tools/ramcover.py`: scans several files and reports how much physical RAM was actually compared. Clean model, corrupt copy, clean model again: **0 bad pages, 11.82 GiB of distinct physical RAM tested = 86% of what Linux can use**. Output in `diag/ramcover-2026-11-22.txt`.
 
 Not covered by that scan:
 - About 1.9 GiB that was in use by the system at the time, mostly between 3 and 7 GiB.
@@ -104,7 +104,7 @@ Lesson from the first fix: "0 bad pages" right after an exclusion only covers th
 
 ## 2026-11-22 (rescan): bad RAM mapped again, 53 clusters just below the excluded range
 
-`sudo tools/badpages.py models/gpt-oss-20b-Q4_K_M.gguf 2`, full output in `badpages-2026-11-22.txt`.
+`sudo tools/badpages.py models/gpt-oss-20b-Q4_K_M.gguf 2`, full output in `diag/badpages-2026-11-22.txt`.
 
 - 210 bad 4K pages in **53 clusters** (20 Nov: 20 pages in 5 clusters). 51 clusters are 4 pages (16 KB), 2 are 3 pages. 207 of 210 pages failed in both passes.
 - All between `0x3dac70000` and `0x3e9e83000` (15.42 to 15.65 GiB). None inside the excluded range `0x3ea000000-0x3f1ffffff`, which starts right above.
@@ -192,7 +192,7 @@ Baseline (`bench.csv`, label `baseline-prebuilt-t6`): prebuilt b12554, 6 threads
   is the same as the provisional run. So the profile is not the easy win I guessed, or it is not what limits
   the CPU. To check properly.
 
-Damage in the corrupt file (`corrupt-diff.txt`, from `tools/diffgguf.py`)
+Damage in the corrupt file (`diag/corrupt-diff.txt`, from `tools/diffgguf.py`)
 - 54 flipped bits, every one bit 6 of byte 0x28 in its 64-byte line. All in the last layer, block 23:
   - `blk.23.ffn_gate_exps.weight`, expert 12 of 32: 13 bits
   - `blk.23.ffn_up_exps.weight`, expert 2: 14 bits; expert 3: 27 bits
