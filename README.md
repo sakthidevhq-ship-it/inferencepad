@@ -3,15 +3,18 @@
 Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and making it faster one change at a time.
 
 - Where things stand and what is next (read this first): [STATUS.md](STATUS.md)
-- Why and where this is going: [PLAN.md](PLAN.md)
-- What has been done and found so far, dated entries: [LOG.md](LOG.md)
-- Independent review and feasibility maths (26 Nov 2026): [docs/review-2026-11-26.md](docs/review-2026-11-26.md)
+- Every idea, who proposed it, what was tested: [PLAN.md](PLAN.md)
+- Dated measurements: [LOG.md](LOG.md)
+- How one token runs through the model, glossary: [docs/how-it-works.md](docs/how-it-works.md)
+- Sakthi's questions and ideas with answers: [docs/questions.md](docs/questions.md)
+- Things to read: [docs/reading.md](docs/reading.md)
+- Independent review and feasibility maths (26 Nov 2026, frozen): [docs/review-2026-11-26.md](docs/review-2026-11-26.md)
 
 ## Machine
 
 | | |
 |---|---|
-| Host | `<thinkpad-host>` (Tailscale `<thinkpad-ip>`), Ubuntu 26.04 |
+| Host | `<thinkpad-host>` (Tailscale `<thinkpad-ip>`), Ubuntu 26.04. Repo at `~/gpt-oss`. Tailscale SSH may ask for a browser approval at `login.tailscale.com`. VS Code: `code --remote ssh-remote+<thinkpad-host> ~/gpt-oss` |
 | CPU | Ryzen 5 4600U, 6 cores / 12 threads, AVX2 |
 | RAM | 2 x 8 GB DDR4 at 2400 MT/s, 13.7 GB usable, 4 GB swap. 640 MB at `0x3d0000000` is excluded at boot because of a hardware fault (LOG.md, 2026-11-20 and 2026-11-22) |
 | Disks | two 238.5 GB NVMe SSDs. `nvme1n1`: Ubuntu root 87.9 GB + unmounted NTFS "Second drive" 149.5 GB. `nvme0n1`: Windows |
@@ -27,7 +30,10 @@ Running large open-weight LLMs on a ThinkPad (CPU only), measuring it, and makin
 | `llama-b12554/` | prebuilt llama.cpp (CPU), the baseline binary | no |
 | `src/`, `build/` | llama.cpp source at tag `b12554` and the native build | no |
 | `models/` | GGUF files | no |
-| `tools/` | RAM fault diagnostics (`cachecheck.py`, `badpages.py`, `memcheck.c`), `fetch-direct.sh` (verified download), `diffgguf.py` (diff two GGUFs by tensor), `apply-memmap.py` | yes |
+| `tools/` | Experiment and analysis tools (table below), plus RAM fault diagnostics (`cachecheck.py`, `badpages.py`, `memcheck.c`, `devmemtest.py`), `fetch-direct.sh` (verified download), `diffgguf.py`, `apply-memmap.py` | yes |
+| `patches/` | The llama.cpp edits, kept as scripts because `src/` is not in git | yes |
+| `prompts/set1.txt` | The 10 test prompts, P1 to P10 (labels in `set1.labels`) | yes |
+| `prof/suite/` | One folder per run | summaries yes, traces and RAM dumps no |
 
 ## Rebuild from scratch
 
@@ -40,12 +46,54 @@ tools/fetch-direct.sh https://huggingface.co/unsloth/gpt-oss-20b-GGUF/resolve/ma
 ./build.sh        # optional native build (needs gcc, uv)
 ```
 
-## Daily use
+## Patched build
+
+The source build carries three patches, applied in this order from the repo root, then rebuilt:
 
 ```bash
-./start.sh                               # defaults: BIN=prebuilt THREADS=6 CTX=4096
-BIN=source THREADS=12 ./start.sh         # one changed setting per experiment
-./bench.py <label>                       # e.g. ./bench.py baseline-prebuilt-t6
+patches/apply_trace.py && patches/apply_residency.py && patches/apply_pool.py
+./build.sh
+```
+
+| Patch | Adds | Switched on by |
+|---|---|---|
+| `apply_trace.py` | Per-step timing in the CPU compute loop | `GGML_NODE_TRACE=<file>` |
+| `apply_residency.py` | Router picks and scores, the routing policy, exact check of what is in RAM | `GGML_ROUTE_MARGIN=<m>`, `GGML_TRACE_RES=1` |
+| `apply_pool.py` | The expert pool: own RAM slots, direct reads, LRU | `GGML_EXPERT_POOL_MB=<n>` |
+
+## Run an experiment
+
+Everything on 20b is run and judged in the focus box: 2 cores / 4 threads + 4 GB RAM. Those are the defaults of `tools/suite.sh`.
+
+```bash
+tools/suite.sh <name> <cap> [max_tokens=400] [first N prompts]
+tools/suite.sh ram-ref 12G                 # in-RAM reference (12G, not "none": see rules)
+tools/suite.sh linux-4G 4G                 # Linux page cache under the cap
+POOL=2800 tools/suite.sh pool-4G 4G        # expert pool of 2,800 MB
+ONLY="6" POOL=2800 tools/suite.sh quick 4G # one prompt, for a quick check
+GGML_ROUTE_MARGIN=0.5 tools/suite.sh routed 4G   # cache-aware routing; changes the output
+```
+
+Other settings: `EXACT=1` (exact in-RAM state per step, slower), `CPUS=all THREADS=6` (the old unpinned setup), `EXTRA="<server flags>"`.
+
+Output lands in `prof/suite/<name>/` (`trace.tsv`, `cg.tsv`, `ram.bin`, one `pNN/` per prompt). Then:
+
+| Tool | Use |
+|---|---|
+| `tools/experts.py <run dir>` | Which experts each token used and whether each was in RAM. Run on each `pNN` first |
+| `tools/summary.py <baseline pNN> <pNN> ...` | One table of the main numbers, runs as columns |
+| `tools/matrix.py <baseline suite> <suite> ...` | Whole suites compared prompt by prompt, with answers |
+| `tools/where.py <pNN>` | Where the time went per generated token |
+| `tools/agree.py <exact suite> <routed suite>` | How well a stand-in run predicts the exact run's picks |
+| `tools/replay.py <run dir> [slots]` | Replay a pick trace through cache policies |
+| `tools/sweep.sh <cap> "<margins>"` | Routing-margin sweep |
+| `tools/ggufmap.py <file.gguf>` | What is in the model file, by kind |
+| `tools/ssdceil.py` | SSD speed test. It under-measures; the pool's own trace gives the real 1.3 GB/s |
+
+`start.sh`, `stop.sh` and `bench.py` are the 20 Nov setup (prebuilt binary, 6 threads, three prompts). They are kept for serving the model, not for experiments. `start.sh` does not pass `--no-repack`; the recorded `bench.csv` baseline was taken that way on a swapping machine.
+
+```bash
+./start.sh        # defaults: BIN=prebuilt THREADS=6 CTX=4096
 ./stop.sh
 tail -f server.log
 ```
@@ -58,6 +106,28 @@ curl http://<thinkpad-ip>:8080/v1/chat/completions -H "Content-Type: application
 
 ## Rules for experiments
 
-1. Change one thing, run `./bench.py <label>`, write the result and what you learned in `LOG.md`.
-2. A speed number only counts alongside a quality check (the fixed question set, still to be built).
+1. Change one thing, run it in the focus box, write the result and what was learned in `LOG.md`.
+2. A speed number only counts alongside a check of the output against the baseline.
 3. The hardware is fixed. No upgrades.
+4. Compare only runs made on the same day. The date sits in the prompt template and changes the picks. (Fixing this is the first next step.)
+5. Collect picks in RAM, not under the cap. Picks do not depend on the cap, and an in-RAM run takes a minute against eight.
+6. Use a 12 GB cap for in-RAM runs, not "none". The 25 Nov outage hit seconds into an uncapped run.
+7. One fresh server per run; the suite restarts it and drops the model from the file cache first.
+8. Long suites run detached. They survive an SSH drop, not a laptop outage.
+9. Name runs by what they test and by prompt number (P1 to P10), not by prompt text.
+10. Write each number with how it was got: measured, calculated or scaled, and at what thread count.
+11. Ask before any sudo, boot or disk change. The Windows drive is left untouched.
+
+## How we work
+
+Sakthi's stated preferences, with dates:
+
+- "please dont take things at face value, if I have assumed things incorrectly, do let me know" (19 Nov). Push back.
+- Plans as two columns: "what to implement and what to learn" (21 Nov).
+- Quick turnaround before long runs: "run 1-2 diff configs on 1 prompt and get back" (25 Nov).
+- The numbers wanted in one view: tokens/sec, CPU idle time, time moving data between RAM and SSD, total time, output token count, experts taken from RAM, experts taken from SSD (25 Nov).
+- Images for charts and diagrams; embedded interactive pages did not display (22 Nov).
+- Explanations with pictures and named steps, and Sakthi's own mental model checked against them.
+- Podman was considered and skipped (22 Nov); a container file is worth doing only when publishing.
+- The laptop is the one target. Renting a machine is for a specific job only (19 Nov).
+- The ThinkPad copy is the one edited; the Mac clone pulls from it.

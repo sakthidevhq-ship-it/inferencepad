@@ -6,7 +6,7 @@ engineering around the limits, is the interesting part. The laptop is a fixed ta
 Speed and a little output quality are things to trade and optimise; the hardware is not.
 
 ## Goal
-Run DeepSeek V4 Flash (about 284B parameters, about 13B active per token, 81-162 GB as GGUF) on this ThinkPad
+Run DeepSeek V4 Flash (about 284B parameters, about 13B active per token, 82.5-162 GB as GGUF) on this ThinkPad
 at a usable speed, and learn what it takes. "A couple of tokens per second" is the stretch target.
 
 ## The physics (estimates until measured)
@@ -22,9 +22,12 @@ at a usable speed, and learn what it takes. "A couple of tokens per second" is t
 |---|---|---|---|
 | gpt-oss-20b | 21B / 3.6B | 11.6 GB | fits |
 | gpt-oss-120b | 117B / 5.1B | about 63 GB | 4.5x RAM |
-| DeepSeek V4 Flash | 284B / 13B | 81 GB and up | 6x RAM and up |
+| DeepSeek V4 Flash | 284B / 13B | 82.5 GB and up | 6x RAM and up |
 
 ## Roadmap
+
+Original plan from 19 Nov, kept for the record. It has slipped: all work to 26 Nov was on 20b, moved there on 21 Nov because a 20b run takes minutes and 120b starts with a 63 GB file. The current order (expert loading on gpt-oss first, the maths on V4 Flash) is in [STATUS.md](STATUS.md).
+
 | When | Model | Work |
 |---|---|---|
 | Days 1-2 | gpt-oss-20b | Baseline. Machine limits (RAM and SSD read speed). Profiling tools. RAM-capped runs (cgroup limit) to imitate a model that does not fit |
@@ -34,7 +37,7 @@ at a usable speed, and learn what it takes. "A couple of tokens per second" is t
 
 ## Levers to try
 System and runtime:
-- Platform profile `performance` (currently `low-power`, max 2.1 GHz reported)
+- Platform profile `performance`. Checked 20 Nov: it read `performance` after reboot and speed did not change
 - Thread count (6 physical cores vs 12 threads)
 - Native build vs prebuilt
 - Radeon integrated GPU through Vulkan (stretches "CPU only"; decide before trying)
@@ -47,17 +50,17 @@ Bigger-than-RAM, mixture-of-experts specific:
 - Prefetch: predict the next layers experts and start reading early
 - Harder quantisation for rarely-used experts
 
-Prior art to read first: llama.cpp mmap/mlock behaviour, AirLLM (layer-by-layer loading), antirez DS4 engine.
+Reading: see [docs/reading.md](docs/reading.md).
 
 ## Still to decide or build
 - A small fixed, graded question set, so results read "X tokens/sec at Y quality"
-- Whether mainline llama.cpp loads DeepSeek V4 Flash or a fork is needed (sources disagree)
-- Storage: mount the 149.5 GB "Second drive" partition for models (needs sudo); reformat to ext4 later if its contents can go
+- Whether mainline llama.cpp loads DeepSeek V4 Flash or a fork is needed (sources disagree). Hint, 21 Nov: this llama.cpp version has a code comment referencing V4 Flash in the expert-routing code; loading the model has not been tried
+- Storage: mount the 149.5 GB "Second drive" partition for models (needs sudo); reformat to ext4 later if its contents can go. Mounting was not part of what Sakthi approved. Sakthi offered to remove the partition; advice was not to merge, because it sits before the Ubuntu partition
 - Where the git remote lives
 
 ## Writing
 Weekly posts on Twitter, milestones on LinkedIn, articles if something clicks. Lead with measured numbers and
-method. Negative results count.
+method. Negative results count. Suggested first post (19 Nov): get V4 Flash loading at all and record the naive number. Reproducing a known result on this hardware also counts. Nothing drafted yet.
 
 ## Come back to: break the model on purpose
 Flip bits in the weights deliberately and measure how the output changes. The faulty RAM did this by accident
@@ -112,7 +115,7 @@ Status on 26 Nov 2026
 | 5 | Not run | `perf` needs sudo. Own per-step timing covers part of it |
 | 6 | Done | Pick trace per layer and token |
 | 7 | Partly | 10 prompts (`prompts/set1.txt`). Answers compared by eye, no scoring script |
-| 8 | Done | 8 GB 7.3 tok/s, 6 GB 3.4, 4 GB about 1.3 (6 threads) |
+| 8 | Done | 8 GB 7.3 tok/s, 6 GB 3.4, 4 GB 1.3-1.4 (6 threads) |
 | 9 | Partly | Pinning on paper only (`tools/replay.py`). Reorder and prefetch not run. Run instead: cache-aware routing, expert pool |
 | 10 | Not run | No flip tests |
 
@@ -129,18 +132,29 @@ Backlog and ideas, status on 26 Nov 2026
 | Run-ahead with a stand-in expert | On paper | 94.8% of later picks stay the same |
 | Read-ahead for the next token | Not run | 42% of picks repeat the previous token's |
 | More tokens per load | Not run | Pick logs: 2 tokens together need 151 experts, not 192 |
-| Prompt processing at 4 GB | No dedicated run | Pool: 28 s to 20 s as a side effect |
+| Prompt processing at 4 GB | No dedicated run. Sakthi, 25 Nov: "will optimise that next" | Pool: 30 s to about 15 s as a side effect. Hypothesis: each prompt batch touches nearly every expert. First tests: one batch instead of three, save the processed prefix, keep the server running |
 | Linux page-handling time | Not profiled (sudo) | Pool: 1,000 to 24 ms per token |
-| In-RAM experts first within a layer | Not run | |
-| More than 4 experts per token | Run 26 Nov, in RAM | 6 / 8 experts: answers hold, no gain, 24% / 39% slower |
-| Routing that prefers experts in the pool | Not built | |
+| In-RAM experts first within a layer | Closed | Reordering alone gains nothing (LOG.md, 25 Nov) |
+| More than 4 experts per token | Run 26 Nov, in RAM, "always 6 or 8" only | Answers hold, no gain, 24% / 39% slower. Sakthi's narrower idea (extras only when already in RAM) and the cost at 4 GB are untested; needs a harder prompt set |
+| Routing that prefers experts in the pool | Not built | Owed: the speed-against-quality curve Sakthi asked for on 22 Nov. A margin sweep (0, 0.1, 0.25, 0.5, 1.0) was started 25 Nov and stopped at a tenth; only 0.1 and 0.5 have run |
 | CPU's direct access to RAM and SSD | Not run | |
 | Usage profile for the benchmark | Not done | |
 | MoE vs looped transformers | Not run | |
+| Fewer experts per token (V4 Flash: 6 to 4) | Not run | The one lever that cuts both the maths and the bytes read; changes output (review, 26 Nov) |
+| Speculative decoding | Not run | Unchecked: whether a small model with the same tokeniser exists for gpt-oss, and whether it pays off here |
+| Spare CPU buying quality | Parked | Alternatives offered 25 Nov: more reasoning tokens, or generate twice and compare. Stored tokens cannot be re-run cheaply: every later layer would have to be redone |
+| llama.cpp built-in baselines | Not run | `--load-mode dio`, `--lazy-mode` (docs/reading.md) |
+| `--no-repack` as the `start.sh` default | Not done | Recommended 22 Nov; the `bench.csv` baseline was recorded with repack on a swapping machine |
+| Find the faulty RAM stick | Not done | Offered 20 Nov: memtest with one stick removed at a time |
+| Many-users sizing (school, 100 students) | Paper exercise only | With many users nearly every expert is in use each step, so the MoE advantage goes; it becomes a GPU sizing problem. Possible article |
+
+Open observations, never followed up: model CPU time rises under the cap and with the pool (510 to 774 to about 1,600 ms per token; spinning threads is a guess). The 12 GB pool control ran slower than the 4 GB run. No zero-logging run on the current build (an earlier build did 12.3 against 10.9 tok/s). Whether the watcher process slows the server. P5 baseline answer ends "Neptun".
 
 Next: see the ordered list in [STATUS.md](STATUS.md). First run is all 10 prompts in the focus box (in RAM, 4 GB Linux, 4 GB pool).
 
 ## Idea: cache-aware routing (from 22 Nov 2026)
+
+Sakthi's wording, 22 Nov: "maybe add some weightage for already loaded expert was cold expert. What if I pick 5th one instead of 4th". So the bonus form was the original idea; the hard swap is what got built first.
 
 When the router picks its top 4 experts, nudge it toward experts that are already in RAM. Example: if the 4th-ranked expert is on the SSD only and the 5th-ranked is in RAM, take the 5th.
 
@@ -157,13 +171,13 @@ When the router picks its top 4 experts, nudge it toward experts that are alread
 Decided with Sakthi on 25 Nov 2026. Bench track stays single user on one device.
 
 Next (P1)
-- Parallel reads of picked experts: when the router picks 4 experts, request all of them in a few large reads. First measure what the SSD can deliver when asked properly (today about 680 MB/s through page faults).
+- Done, see the measurement below. Parallel reads of picked experts: when the router picks 4 experts, request all of them in a few large reads. First measure what the SSD can deliver when asked properly (today about 670 MB/s through page faults).
   Measured 25 Nov inside the expert pool: about 1.3 GB/s with direct reads, one reader or six (the 620-910 MB/s from tools/ssdceil.py was an under-measurement). Linux page faults managed about 670 MB/s.
 - Read-ahead for the next token on the cores that are free while a read is in flight (42% of picks repeat the previous token's pick).
 - Prompt processing at 4 GB (28-31 s against 3 s in RAM).
 
 Backlog
-- CPU thread limit as a benchmark setting, like the RAM cap. Runs so far use 6 threads on a 6-core / 12-thread CPU with nothing held back. Needs `-t N` plus pinning to N cores (cpuset is not delegated to this user, so `taskset`). Open: which N stands for the target device.
+- CPU thread limit as a benchmark setting, like the RAM cap. Runs so far use 6 threads on a 6-core / 12-thread CPU with nothing held back. Needs `-t N` plus pinning to N cores (cpuset is not delegated to this user, so `taskset`). Settled 25 Nov as 2 cores / 4 threads; which real device that stands for was asked and not answered.
 - Linux page-handling time: 1,237 ms of CPU per token at 4 GB, more than the model's own maths. Find what it is spent on (profiler needs sudo) and cut it (larger reads, larger pages).
 - How to benefit from the CPU's direct access to RAM and SSD (the model file is mapped straight from disk; a GPU needs it copied into its own memory first).
 - Usage profile for the benchmark (2000 ft view, not a setup to build now): typical prompt size, session length, and whether idle time between one user's turns can be used, including by other users. Decides what the benchmark prompts and sessions should look like.

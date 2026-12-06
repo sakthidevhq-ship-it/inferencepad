@@ -1,6 +1,7 @@
 # Log
 
-Newest first. One entry per working session: what was done, what was measured, what was learned, what is next.
+One entry per working session: what was done, what was measured, what was learned, what is next.
+Order: 22 Nov and 20 Nov entries come first (newest first), then from 23 Nov onward entries are appended, oldest first. New entries go at the bottom.
 
 ## 2026-11-22 (memtest and CPU tests): the "bad" RAM holds data fine when the CPU writes it
 
@@ -405,6 +406,8 @@ Naming (25 Nov 2026): runs are named by test prompt number, P1 to P10 (prompts/s
 
 ## 2026-11-25: all 10 prompts on three profiles
 
+Note (1 Dec): this entry and the next describe the same run. Where they differ, the later reading stands: margin 0.5 changed the text on all 10 prompts (P2 and P4 only looked the same because both answers were empty), speedup per prompt was 1.45x to 1.83x, prompt processing 28-37 s.
+
 Suites `prof/suite/all-ram` (12G cap), `all-4G-m0`, `all-4G-m0.5`; 400 max tokens; `tools/matrix.py` -> `prof/suite/all-matrix.json`, `prof/suite/all-answers.md`.
 
 | profile | tokens | gen s | tok/s | CPU model ms/tok | CPU Linux ms/tok | threads busy | SSD stall | SSD MB/tok | full of 96 | swapped |
@@ -532,3 +535,27 @@ No runs today; the ThinkPad was offline, so this was committed on the Mac clone.
 - New `docs/review-2026-11-26.md`: the independent review from the "InferencePad 0" session, which had not been saved anywhere. Holds the feasibility formulas, the replay at 16% and 10% cache sizes (LRU 46% and 17%), V4 Flash quant sizes and the reading list.
 - `PLAN.md`: the "more than 4 experts per token" backlog row now shows the 26 Nov result.
 Next: STATUS.md, "Next steps", from item 1.
+
+## 2026-12-01: threads re-read in full; docs restructured
+
+The 27 Nov collation was made from summaries and missed most of what Sakthi said in their own words. Three subagents re-read the three threads end to end and listed the gaps. No runs.
+
+- STATUS.md rewritten: goal and success criteria (including "validate being able to run with mem at 10%"), the two directions with Sakthi's sentence and the review's two conditions, the model with `h*` for 1 and 2 tok/s as ranges, ceiling / floor wording, next steps as implement / learn pairs, a fuller decisions list, and a table saying where each kind of thing gets filed.
+- New: docs/reading.md (all reading, with what we already have against what each adds), docs/how-it-works.md (the explanations asked for on 21-22 Nov), docs/questions.md (Sakthi's questions and ideas with answers and status).
+- README.md: patched build, how to run an experiment, tools table, rules learned along the way, how we work.
+- PLAN.md: stale rows corrected, untested narrower versions of ideas spelled out, new backlog rows.
+
+Corrections to earlier entries and pages:
+- "91% of generation time is waiting on the SSD" was wrong. 91% is the whole expert step. At 4 GB on Linux, thread time split about 12-18% model maths, 28% Linux page handling, 54% waiting on reads (25 Nov).
+- The 25 Nov entry "no caching rule can beat about 2.5 tok/s" was a bound under one cost model. The pool reached 2.35 with LRU by removing Linux page handling that the model had assumed.
+- The 27 Nov STATUS said capped 20b was "82% wait, 18% compute". The 18% is compute as a share of a 0.5 s budget, not of a real capped token.
+- Memory bandwidth appears as 25.8 GB/s (11.2 tok/s x 2.3 GB) and about 29 GB/s (12.3 tok/s). Both are calculated; neither is measured.
+
+Small-cache replay (run offline on 26 Nov by the review, scripts lost): all ten 4 GB traces through `tools/replay.py` at 216, 123 and 77 slots; depth-matched sizes work out to about 509 slots (120b) and 403 slots (V4 Flash) on 20b. The reuse-distance curve (42% / 69% / 84% / 91% within 1 / 4 / 8 / 16 tokens) has no script in the repo.
+
+Numbers from the threads not logged before:
+- Full uncapped P1 answer (22 Nov): 2,068 tokens in 209 s, 101 ms per token against 90 ms over the first 700. Data in `prof/p1-full-nocap/`.
+- First routing smoke test (25 Nov), 12 tokens at 4 GB: 44% of picks swapped, 405 to 94 MB read per token, 1.66 against 1.14 tok/s.
+- Router score gap: typically 0.68 between the 1st and 4th pick, 3.11 between the 1st and 32nd.
+- In RAM, attention is 18 ms of an 87 ms token, experts 43 ms, output layer 21 ms. At 4 GB attention is 30 ms of 733 ms.
+- About 128,000 page faults per token at 4 GB on Linux (500 MB in 4 KB pages).

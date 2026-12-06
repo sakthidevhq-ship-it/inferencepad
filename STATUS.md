@@ -1,28 +1,51 @@
 # Status
 
-Last updated: 27 Nov 2026. Read this first; it is the one page that says where the project stands and what comes next.
-Detail lives in [PLAN.md](PLAN.md) (ideas, worklist, backlog), [LOG.md](LOG.md) (dated measurements) and
-[docs/review-2026-11-26.md](docs/review-2026-11-26.md) (independent review and feasibility maths).
+Last updated: 1 Dec 2026. Read this first; it is the one page that says where the project stands and what comes next.
+
+| For | Go to |
+|---|---|
+| How to run an experiment, tools, rules, how we work | [README.md](README.md) |
+| Every idea with who proposed it, what was tested, the result | [PLAN.md](PLAN.md) |
+| Dated measurements | [LOG.md](LOG.md) |
+| How one token runs through the model, glossary | [docs/how-it-works.md](docs/how-it-works.md) |
+| Sakthi's questions and ideas, in their own words, with answers | [docs/questions.md](docs/questions.md) |
+| Things to read, and what each adds | [docs/reading.md](docs/reading.md) |
+| Independent review of 26 Nov (frozen record) | [docs/review-2026-11-26.md](docs/review-2026-11-26.md) |
+
+## Goal and what counts as success
+
+- **Goal:** DeepSeek V4 Flash on this exact ThinkPad at a usable speed. No hardware upgrades.
+- **Stretch target:** "a couple of tokens per second". The review puts a realistic V4 Flash figure nearer 1 token/sec, and even that needs a 42-50% hit rate the 20b data cannot confirm. Whether to restate the target is an open decision.
+- **What Sakthi wants to validate (26 Nov):** "I want to validate being able to run with mem at 10%". V4 Flash's smallest file leaves room for about 10% of its experts in RAM, so this is the end goal expressed as a cache size.
+- **Scope:** single user, one device. A many-users setup (the school with 100 students idea) is a different problem: with many users nearly every expert is in use at every step, so the "few experts per token" advantage disappears. It stays a paper sizing exercise.
 
 ## Where things stand
 
-- **Goal:** DeepSeek V4 Flash on this exact ThinkPad at a usable speed. No hardware upgrades.
 - **Model in use:** gpt-oss-20b only. gpt-oss-120b and V4 Flash have not been downloaded or run.
-- **Roadmap:** behind the original plan, which had 120b starting in week 1. All eight days so far went into 20b under a RAM cap, which stands in for a model that does not fit.
-- **Focus box for 20b:** 2 cores / 4 threads + 4 GB RAM (`tools/suite.sh` defaults). In-RAM runs are the reference only.
-- **Agreed order of work (Sakthi, 26 Nov):** make expert loading very good first; look at the compute cost when V4 Flash is reached.
+- **Original phases (Sakthi, 19 Nov):** about a week understanding and profiling a 120b-size model, a week trying improvements, then DeepSeek in 3-4 weeks.
+- **What changed:** on 21 Nov the tricks were moved onto a RAM-capped 20b first, because a 20b run takes minutes and every 120b experiment starts with a 63 GB file. All work from 19 to 26 Nov has been on 20b. 120b has slipped accordingly.
+- **Focus box for 20b:** 2 cores / 4 threads + 4 GB RAM (`tools/suite.sh` defaults). In-RAM runs are the reference only. Which real device this box stands for was asked and never answered.
+- **The expert pool is the platform.** Sakthi's decision of 25 Nov: "build a layer that decides/controls which experts to keep, and which to pull. Once custom layer built, we can optimise and play around here." Eviction, parallel reads, read-ahead, run-ahead and pool-aware routing are all settings on that one layer (`patches/apply_pool.py`).
 
 ## The two directions
+
+Sakthi, 26 Nov: "my plan is to optimise loading experts part really well, and then when I get to v4 flash, I will explore optimising the math".
 
 Time per token splits into two terms (variables in "The model" below): `T = Tc + (1 - h) * E / R`.
 
 | | Direction 1: expert loading | Direction 2: the maths |
 |---|---|---|
 | Term it shrinks | `(1 - h) * E / R`, the wait for experts not in RAM | `Tc`, the compute time |
-| Levers | Raise hit rate `h` (eviction, pool-aware routing), raise read speed `R` (direct reads, file layout), hide reads behind compute (read-ahead, run-ahead) | Faster kernels, prefetch, huge pages, thread count, fewer bytes touched per token |
+| Levers | Raise hit rate `h` (eviction, pool-aware routing, read-ahead). Raise read speed `R` (direct reads, file layout). Hide reads behind compute (run-ahead, spare threads fetching) | Faster kernels, prefetch, huge pages, thread count. Not yet researched; see docs/reading.md |
 | Worked on with | gpt-oss-20b under the 4 GB cap, now | DeepSeek V4 Flash, once reached |
-| Why that order | On capped 20b the wait is about 82% of a token and compute 18% | On V4 Flash compute is 42-64% of a 2 tok/s budget, so it caps speed at 3-4.7 tok/s whatever the cache does |
-| Next steps below | 1 to 8 | 9, plus the llm.asm notes in the reading list |
+| Why that order | Loading is the larger cost on all three models, and the pool, eviction and prefetch code carry over unchanged | On V4 Flash compute is 42-64% of a 2 tok/s budget, so it caps speed at 3-4.7 tok/s whatever the cache does |
+
+- **A lever that cuts both terms:** fewer experts per token (V4 Flash uses 6; dropping to 4 cuts both the maths and the bytes to read). It changes the output and has not been tested.
+- **Where the time goes on capped 20b today** (4 GB, Linux page cache, share of thread time, 25 Nov): about 12-18% model maths, about 28% Linux moving pages in and out, about 54% waiting on SSD reads. The pool removed almost all of the Linux share.
+- **Two conditions the review attached to this order.** Sakthi has not replied to them, so they are advice, not agreed:
+  1. Get the V4 Flash expert-reuse curve from a rented machine before investing months in loading. If reuse is poor, the only fix is lossy routing, which is a different project.
+  2. Measure V4 Flash compute on the same rental. Its speed ratio to 20b on that box carries over to the laptop and says how much direction 2 has to deliver.
+- **Design rule from the review:** build the loader so reads run while the cores compute. On V4 Flash this roughly doubles the time available for reads at 2 tok/s.
 
 ## Numbers that matter
 
@@ -42,30 +65,33 @@ Older setup (6 threads, unpinned, all 10 prompts), not comparable with the table
 | 4 GB, Linux page cache | 1.31 | identical |
 | 4 GB, cache-aware routing, margin 0.5 | 2.16 | differs on all 10 prompts |
 
-Machine constants: SSD about 1.3 GB/s with direct 4.2 MB reads; RAM delivers about 26 GB/s during generation (calculated, not measured).
+Machine constants: SSD about 1.3 GB/s with direct 4.2 MB reads (measured). RAM delivers about 26 GB/s during generation (calculated from 11.2 tok/s x 2.3 GB per token, not measured).
 
 ## What is established
 
-- 87% of the 20b file is expert weights, and under a cap 91% of generation time is the expert step waiting on the SSD.
+- 87% of the 20b file is expert weights. Under a 4 GB cap the expert step is 91% of generation time; about a third of that was Linux page handling and the rest waiting on the SSD.
 - The expert pool (own slots, direct reads, LRU) doubles speed at 4 GB with unchanged output. The gain came from removing Linux page handling, not from smarter eviction.
 - Fewer cores cost little: 6 cores to 2 cores took in-RAM speed from about 11 to 9.3 tokens/sec.
 - Parallel reads add almost nothing (2.13 against 2.09 tokens/sec).
-- Using 6 or 8 experts per token keeps answers correct, shows no gain, and costs 24% / 39% of in-RAM speed.
+- Always using 6 or 8 experts per token, in RAM, keeps answers correct on the 10 prompts, shows no gain, and costs 24% / 39% of speed.
 - A run on stand-in experts predicts 94.8% of the exact run's picks. That figure is an upper bound (see the review).
 
 ## What is not established
 
 - **The pool's "same text" claim** rests on one prompt (P6).
-- **Quality of cache-aware routing.** Eight answers were read by hand and one had a factual reversal. There is no scoring script.
+- **Quality of cache-aware routing.** Eight answers were read by hand and one had a factual reversal. There is no scoring script, and margin 0.5 does not repeat token for token (113, 113, 124 tokens over three runs).
 - **Noise.** Every configuration has run once; in-RAM speed varies 10-15% between prompts.
-- **Whether the 4 GB cap flatters the pool.** A cgroup cap makes the faulting thread do its own reclaim, which may make the Linux baseline look worse than a truly full machine would.
-- **Whether 20b's expert reuse carries over to bigger models.** The 20b data puts the V4 Flash hit rate anywhere from 17% to 89%.
+- **Whether the 4 GB cap flatters the pool.** A cgroup cap makes the faulting thread do its own reclaim, which may make the Linux baseline look worse than a truly full machine would. The pool also uses huge pages while the Linux runs use 4 KB pages.
+- **Whether 20b's expert reuse carries over.** This is the premise most likely to fail: V4 Flash is trained with explicit load balancing, which pushes expert usage toward uniform. The 20b data puts the V4 Flash hit rate anywhere from 17% to 89%.
+- **Sakthi's actual extra-experts idea.** Only "always 6 or 8" was tested. The narrower version (extras only when already in RAM, inside the pool) and its cost under the 4 GB cap are untested, and showing a benefit needs a harder prompt set.
+- **Whether in-RAM speed is at the hardware limit.** The 26 GB/s is calculated. llama.cpp may leave 10-25% on the table (llm.asm comparison, 29 Nov), and idle threads spinning may distort the 2-vs-4-thread result.
+- **Unexplained:** model CPU time rises under the cap and again with the pool (510 to 774 to about 1,600 ms per token; spinning threads is a guess). The 12 GB pool control ran slower than the 4 GB run.
 - **The cause of the RAM corruption.** memtest86+ passed. 640 MB is excluded at boot as a workaround.
-- **SSD dropouts.** The NVMe power-state kernel parameter suggested by the kernel was never applied (needs sudo).
+- **SSD dropouts.** The NVMe power-state kernel parameter was never applied (needs approval).
 
 ## The model: what to hit and what to expect
 
-From the review ([docs/review-2026-11-26.md](docs/review-2026-11-26.md), "Feasibility model"). Checked once: on the 20b pool run it predicts 0.413 s per token against 0.426 s measured.
+Sakthi, 26 Nov: "this math needs to be formalised more. Num of experts in model, size per expert, memory expert can handle, algo efficiency etc etc". Source: the review's "Feasibility model". Checked once: on the 20b pool run it predicts 0.413 s per token against 0.426 s measured.
 
 Per model:
 
@@ -90,87 +116,111 @@ Per machine: `M` RAM, `R` SSD read speed (1.3 GB/s), `B` memory bandwidth (about
 | Time per token at hit rate `h` | `T = Tc + (1 - h) * E / R` |
 | Hit rate needed for a target speed | `h* = 1 - (1/target - Tc) * R / E` |
 
+**Everything is arithmetic except `h`. That is where "algo efficiency" lives.** `h` depends on the eviction policy, the cache size, and how the real model reuses experts. Each lossy lever changes one term: cache-aware routing raises `h`, fewer active experts shrinks `E`, reads overlapped with compute shrink the read term.
+
 | | 20b at 4 GB | 120b | V4 Flash (82.5 GB quant) |
 |---|---|---|---|
 | `L` x `N`, `k` | 24 x 32, 4 | 36 x 128, 4 | 43 x 256, 6 |
 | `s` | 13.2 MB | 13.2 MB | ~6.9 MB |
 | `E` | 1.27 GB | 1.90 GB | 1.78 GB |
+| `D + W` (implied by `C`, not stated in the review) | ~1.2 GB | ~3.7 GB | ~6.2 GB |
+| Dense bytes touched (implied by `Tc`) | ~1.0 GB | ~1.2 GB | ~3.7 GB |
 | `C` | 216 | ~757 | ~1,090 |
 | `f` | 28% | 16% | 10% |
 | `d` | 2.25 tokens | 5.3 tokens | 4.2 tokens |
-| `Tc` | 0.09 s | 0.12 s | 0.21-0.32 s |
+| `Tc` | 0.09 s | 0.12 s | 0.21 s (scaled by bytes) to 0.32 s (scaled by active parameters) |
+| `h*` for 1 tok/s | - | 40% | 42-50% |
+| `h*` for 2 tok/s | - | 74% | 79-87% |
 
-What to hit: `h*` in the table below. What to expect: the replay of 20b traces gives LRU 66% / 46% / 17% at `f` = 28% / 16% / 10%, and 94% / 89% when matched by depth `d` instead. The real answer needs a trace from the real model (next step 8).
+What to expect for `h`, from replaying the 20b pick traces (all 10 prompts, exact routing):
+
+| Cache size on 20b | LRU | Recency + frequency | Best possible |
+|---|---|---|---|
+| 28% of experts (216 slots, today) | 66% | 69% | 81% |
+| 16% (123 slots, the 120b share) | 46% | 49% | 58% |
+| 10% (77 slots, the V4 Flash share) | 17% | 35% | 41% |
+
+- **Matching by share `f` is pessimistic.** A 20b token uses 96 experts, so a 77-slot cache cannot hold even one token's worth and LRU thrashes. V4 Flash at 10% would hold about four tokens' worth.
+- **Matching by depth `d` is optimistic.** It gives 94% for 120b and 89% for V4 Flash, but assumes an expert used a few tokens ago is as likely to be reused as on 20b. With 128 or 256 experts per layer, reuse is less likely.
+- **The truth sits between,** and the gap is too wide to settle from 20b. For 120b the needed 74% falls inside the range; for V4 Flash the needed 79-87% is at the top of it.
+- **Policy matters more as the cache shrinks.** At 28% the best possible rule is 15 points above LRU; at 10% it is 24 points above, and recency + frequency doubles LRU.
+- **What settles it:** one curve from the real model, how many tokens ago each picked expert was last used. On 20b: 42% on the previous token, 69% within four, 84% within eight, 91% within sixteen.
 
 ## End-goal arithmetic
 
-V4 Flash figures are derived from configs, not measured.
+V4 Flash figures are derived from configs and scaling, not measured. They assume the smallest file (82.5 GB, 1-bit class), which is the optimistic case: the original model stores experts at 4 bits, so anything below about 155 GB is a real quality cut, and a bigger file means fewer experts fit and each miss costs more.
 
-| | gpt-oss-120b | DeepSeek V4 Flash (82.5 GB quant) |
+| | gpt-oss-120b | DeepSeek V4 Flash |
 |---|---|---|
-| Speed if fully in RAM | ~8 tok/s | ~3 to 4.7 tok/s |
-| Speed with zero cache hits | 0.63 tok/s | 0.59 tok/s |
-| Hit rate needed for 1 tok/s | 40% | 50% |
-| Hit rate needed for 2 tok/s | 74% | 87% |
+| Ceiling: speed with zero SSD reads | ~8 tok/s | ~3 to 4.7 tok/s |
+| Floor: speed with every expert read from SSD | 0.63 tok/s | 0.59 tok/s |
+| Hit rate needed for 1 tok/s | 40% | 42-50% |
+| Hit rate needed for 2 tok/s | 74% | 79-87% |
 | Share of experts that fit in RAM | ~16% | ~10% |
 | 2 tok/s | borderline | implausible without lossy changes |
 
-A realistic V4 Flash target on this laptop is nearer 1 token/sec than 2.
+The ceiling is not reachable: it needs the whole model in RAM, and V4 Flash is 82 GB against 13.7 GB. Real speed sits between floor and ceiling, set by the hit rate. The V4 Flash ceiling also assumes a 1-bit quant runs as fast per parameter as the 4-bit one, which is unverified and probably generous. One outside figure: a guide reported 5.6 tok/s for V4 Flash on a 16-thread Xeon with the whole model in 123 GB of RAM.
 
 ## Next steps, in order
 
-1. **Fix the prompt set.** Pin the date in the template and raise the token cap until every prompt answers. P2 and P4 produce no answer today; P4 fails even at 1,000 tokens.
-2. **Run all 10 prompts in the focus box** on three profiles (in RAM, 4 GB Linux, 4 GB pool). About an hour. Confirms or breaks "same text" for the pool.
-3. **Get the noise floor.** Baseline twice, any lossy variant three times, interleaved.
-4. **Build a quality measure before more routing work.** Teacher forcing in RAM: KL and top-1 agreement against exact routing, with random-swap and drop-the-4th-expert controls. Add a scoring script for the answers.
-5. **Better eviction in the pool.** Replay says LRU 66%, recency + frequency 69%, best possible 81% hit rate at today's pool size.
-6. **Pool-aware routing, the gentle way.** Add a bonus to in-pool experts and re-rank, never touching the top one or two picks. Measure against step 4.
-7. **Overlap reads with compute** (read-ahead, then run-ahead). Spare threads fetch while the cores compute. For 120b this drops the hit rate needed for 2 tok/s from 74% to about 66%.
-8. **Rent a 128 GB CPU machine for a few hours.** Record the expert reuse curve for 120b and V4 Flash, and V4 Flash in-RAM speed at 6 threads. This decides whether the end goal stands. Cost not checked yet (Sakthi to look).
-9. **Thread sweep in RAM** at 6, 8 and 12 threads. A few minutes; settles whether hyperthreads help.
-10. **Apply the NVMe power-state parameter** and check `dmesg` for resets after each suite. Needs sudo.
-
-Offered and not yet decided: put the feasibility formulas into `tools/` as a script that takes a model config and a pick trace.
-
-## Reading list
-
-Notes on each are in the review, under "Reading list".
-
-Direction 1 (expert loading), in reading order:
-
-1. Mixture of Cache-Conditional Experts, https://arxiv.org/abs/2412.00099. Closest to this setup; the gentle routing rule in step 6 comes from it.
-2. CECAR, https://arxiv.org/abs/2611.20119. Routing and eviction as one problem; how to test quality with a simulated cache.
-3. llama.cpp discussion #28187 and PR #26003. Counter-evidence to the pool, and file layout with each expert contiguous.
-4. HOBBIT, https://arxiv.org/abs/2411.01433. On a miss, use a low-precision copy.
-5. Fate, https://arxiv.org/abs/2502.12224. Predicting later layers' experts.
-
-Direction 2 (the maths): no reading list has been built yet. The only material so far is https://github.com/alesha-pro/llm.asm, compared on 29 Nov: `shared/matmul.asm` (prefetch in the matrix kernel), `shared/threads.asm` with its issue #38 (idle threads spinning), `scripts/verify_ref.py` (parity check against a reference). It runs a 0.6 GB dense model in RAM, so only the kernel ideas carry over.
+| # | Implement | Learn |
+|---|---|---|
+| 1 | **Fix the prompt set.** Pin the date in the template; raise the token cap until every prompt answers (P2 and P4 produce no answer today; P4 fails even at 1,000 tokens) | Whether runs on different days can be compared at all |
+| 2 | **All 10 prompts in the focus box** on three profiles: in RAM, 4 GB Linux, 4 GB pool. About an hour | Whether "same text" holds for the pool beyond P6 |
+| 3 | **Noise floor.** Baseline twice, any lossy variant three times, interleaved. Add a `-t 3` run to check for spinning threads | How big a difference has to be before it means anything |
+| 4 | **Quality measure for lossy changes.** Sakthi's bar (25 Nov): compare experts picked against the baseline, and "high level correctness ... is good enough". The review asks for more: KL and top-1 agreement under teacher forcing, with random-swap and drop-the-4th-expert controls. Which bar applies is an open decision | How to tell that a routing change hurt |
+| 5 | **Better eviction in the pool.** Recency + frequency first; llama.cpp's GPU expert cache (`--moe-cache-mib`) already has such a rule to imitate | How much `h` moves at 216 slots, and at 77 slots where the rule matters most |
+| 6 | **Pool-aware routing, the gentle way.** Bonus on in-pool experts, re-rank, never touch the top one or two picks. Deliverable: the speed-against-quality curve Sakthi asked for on 22 Nov, one point per setting (margins 0, 0.1, 0.25, 0.5, 1.0; only 0.1 and 0.5 have ever run) | The trade-off, seen directly |
+| 7 | **Overlap reads with compute.** First test the read-ahead guess on the pick logs; a wrong guess costs twice (a wasted read and possibly an evicted expert). Then build read-ahead, then run-ahead | Whether reads can hide behind compute; for 120b this drops `h*` at 2 tok/s from 74% to about 66% |
+| 8 | **Prompt processing at 4 GB.** Sakthi, 25 Nov: "will optimise that next". 28-37 s on Linux, about 15 s with the pool, 3 s in RAM. First tests: one batch instead of three, save the processed prompt prefix, keep the server running | Why each prompt batch behaves like a full pass over the file |
+| 9 | **Rent a 128 GB CPU machine for a few hours.** Record the reuse curve for 120b (757 slots: LRU below 40% kills 1 tok/s, 74% or above confirms 2 tok/s) and V4 Flash (1,090 slots: 42-50% for 1 tok/s, 79-87% for 2). Run V4 Flash in RAM on 6 threads. Needs a reuse-distance mode in `tools/replay.py` first | Whether the end goal stands. The review advises doing this before steps 5-7; see decisions |
+| 10 | **In-RAM checks:** thread sweep at 6, 8, 12 threads, and 2, 4, 6 threads at 4 GB. Measure real memory bandwidth. Extra baselines `--load-mode dio` and `--lazy-mode` | Whether hyperthreads help, whether 26 GB/s is the real ceiling, whether plain llama.cpp flags match the pool |
+| 11 | **Apply the NVMe power-state parameter** and check `dmesg` for resets after each suite | Whether the SSD dropouts stop |
 
 ## Decisions waiting on Sakthi
 
-- **Rental budget** for step 8.
-- **Storage for 120b.** The 63 GB file needs the 149.5 GB "Second drive" partition mounted (sudo; contents not inspected).
+- **When to rent** (step 9): after the 20b loading work as listed, or first, as the review advises. Also the budget; cost not checked yet (Sakthi said they would look).
+- **Quality bar for lossy changes** (step 4): keep "high level correctness is good enough", or adopt the review's stricter measure.
+- **End-goal target:** keep 2 tok/s as the stretch, restate it as 1 tok/s, or take the fallback from 19 Nov: find the largest model that still reaches 1-2 tok/s.
+- **How to validate "10% memory".** 20b at 10% is 77 slots, less than one token's worth, so 20b cannot represent it. Options: 20b at a matched depth (about 400 slots), or only on the real model's trace.
+- **Which V4 Flash file.** Every V4 Flash number here assumes the 82.5 GB one.
+- **Sudo approvals asked and never answered:** installing `perf` and `bpftrace` (asked 22 and 25 Nov; mostly moot now the pool cut Linux time to 24 ms per token), the NVMe boot parameter (asked 22 Nov), mounting the "Second drive" partition.
+- **Storage for 120b.** The 63 GB file needs the 149.5 GB "Second drive" partition (contents not inspected). Sakthi offered to remove the partition; the advice was to leave partitions alone and reformat to ext4 later. Download is about 4.5 hours at the measured 4 MB/s.
 - **Focus box for 120b and V4 Flash.** The 2 cores / 4 GB box was decided for 20b only.
-- **End-goal target:** keep 2 tok/s as the stretch, or restate it as 1 tok/s.
+- **Feasibility script.** Offered 26 Nov, not answered: the model above as `tools/` script taking a model config and a pick trace.
 
 ## Where everything lives
 
 | What | Where |
 |---|---|
 | Working copy (scripts run here) | `~/gpt-oss` on the ThinkPad (`<thinkpad-host>`, Tailscale) |
-| Clone | `~/thinkpad-inference` on the Mac, remote `<thinkpad-host>:gpt-oss` |
+| Clone | `~/thinkpad-inference` on the Mac, remote `<thinkpad-host>:gpt-oss`; also the T3 project "InferencePad" |
 | Run data | `prof/suite/` (traces and RAM dumps are kept out of git) |
 
 ## Sessions this page was collated from
 
 | Thread | Dates | What it holds | In this repo as |
 |---|---|---|---|
-| Inferencepad - master | 19-26 Nov | Setup, RAM fault, profiling tools, capped runs, cache-aware routing, expert pool, focus box | LOG.md, PLAN.md, commits up to `791e42a` |
-| InferencePad 1 (fork of master, 25 Nov) | 25-26 Nov | Brainstorm on what to do during a miss, run-ahead analysis, experts-per-token test | LOG.md, PLAN.md, commits `c9bb9d6` to `1d70ea5`, `e768bec`, `b3bb1fd`, `5301174` |
-| InferencePad 0 | 26-27 Nov | Independent review of the above, feasibility maths, replay at small cache sizes, reading list | docs/review-2026-11-26.md (new on 27 Nov; it had not been saved anywhere) |
+| Inferencepad - master | 19-26 Nov | Setup, RAM fault, explanations of how the model runs, profiling tools, capped runs, cache-aware routing, expert pool, focus box | LOG.md, PLAN.md, docs/how-it-works.md, commits up to `791e42a` |
+| InferencePad 1 (fork of master, 25 Nov) | 25-26 Nov | Sakthi's five questions, what to do during a miss, run-ahead analysis, experts-per-token test | LOG.md, PLAN.md, docs/questions.md, commits `85d0075` to `1d70ea5`, `e768bec`, `b3bb1fd`, `5301174` |
+| InferencePad 0 | 26-27 Nov | Independent review, feasibility model, replay at small cache sizes, reading list, the loading-then-maths order | docs/review-2026-11-26.md, docs/reading.md, this page |
 
 Thread ids, for T3 Code: master `9025ad15-9e02-4744-a9e9-79d8fe109742`, InferencePad 1 `4ad753d4-8301-44cd-bfe9-62b52217d254`, InferencePad 0 `c6abb53b-f28e-49a8-bb64-64fe9bc6dfcb`.
 
+The first collation (27 Nov) was made from summaries and missed Sakthi's own statements. On 1 Dec the three threads were re-read in full and the gaps filled.
+
 ## Keeping this page current
 
-At the end of a working session: add the LOG.md entry, update the status tables in PLAN.md if an item got a run, then update "Numbers that matter" and "Next steps" here.
+At the end of a working session, go through the session's user messages one by one, not a summary of them. Each one lands somewhere or is consciously dropped:
+
+| In the session | Goes to |
+|---|---|
+| A measurement or run | LOG.md, dated, with the command |
+| An idea, or a test of one | PLAN.md idea table (who, what exactly was tested, what was not) and docs/questions.md |
+| A question Sakthi asked | docs/questions.md; the explanation itself in docs/how-it-works.md |
+| A goal, target, order of work or decision | This page, quoted, with the date |
+| A question put to Sakthi with no reply, or an offer not taken up | "Decisions waiting on Sakthi" |
+| A paper, repo or link | docs/reading.md |
+| A command, path or workaround | README.md |
+
+Then update "Numbers that matter" and "Next steps" here, and commit.
