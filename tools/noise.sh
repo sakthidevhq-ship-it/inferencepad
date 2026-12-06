@@ -4,7 +4,7 @@
 # Run it detached (it takes about 6 hours):  setsid nohup tools/noise.sh nf > /dev/null 2>&1 &
 # Progress and one line per finished suite go to prof/suite/<tag>-queue.txt. A suite that already has its
 # "done" marker is skipped, so the same command carries on after an outage.
-# Before each suite it waits until the SSD is at or below COOL (default 42 C), at most 20 minutes: a hot SSD reads several times slower.
+# Before each suite it waits until the SSD is at or below COOL (default 48 C) or has stopped cooling, at most 15 minutes: a hot SSD reads several times slower.
 # Order: the first three are "all 10 prompts on three profiles"; the rest repeat them and add the lossy
 # variant (cache-aware routing, margin 0.5) three times and a 3-thread run.
 cd "$(dirname "$0")/.."
@@ -12,7 +12,10 @@ TAG=${1:?tag}; LOG=prof/suite/$TAG-queue.txt; mkdir -p prof/suite
 say() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 DISK=$(lsblk -no PKNAME "$(df --output=source models | tail -1)")
 ssdc() { echo $(( $(cat /sys/block/$DISK/device/hwmon*/temp1_input 2>/dev/null | head -1) / 1000 )); }
-cool() { local t=0; while [ "$(ssdc)" -gt "${COOL:-42}" ] && [ $t -lt 120 ]; do sleep 10; t=$((t+1)); done; }   # wait for the SSD to cool (at most 20 min)
+cool() {  # wait for the SSD to cool: until COOL (default 48 C), or until it has stopped falling for 2 minutes, at most 15 minutes
+  local t=0 old; while [ "$(ssdc)" -gt "${COOL:-48}" ] && [ $t -lt 90 ]; do
+    [ $((t % 12)) -eq 0 ] && { [ -n "$old" ] && [ "$(ssdc)" -ge "$old" ] && break; old=$(ssdc); }
+    sleep 10; t=$((t+1)); done; }
 temp() { for h in /sys/class/hwmon/hwmon*; do [ "$(cat $h/name)" = k10temp ] && echo $(( $(cat $h/temp1_input) / 1000 )); done; }
 run() {  # run <name> <cap> [VAR=value ...]
   local name=$TAG-$1 cap=$2; shift 2
