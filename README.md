@@ -124,8 +124,8 @@ curl http://<thinkpad-ip>:8080/v1/chat/completions -H "Content-Type: application
 8. Long suites run detached. They survive an SSH drop, not a laptop outage.
 9. Name runs by what they test and by prompt number (P1 to P10), not by prompt text.
 10. Write each number with how it was got: measured, calculated or scaled, and at what thread count.
-12. A speed under the cap only counts with the SSD temperature next to it (`ssd_c=` in `meta.txt`, `temp.tsv`). The SSD reads several times slower when hot.
 11. Ask before any sudo, boot or disk change. The Windows drive is left untouched.
+12. A speed under the cap only counts with the SSD temperature next to it (`ssd_c=` in `meta.txt`, `temp.tsv`). The SSD reads several times slower when hot.
 
 ## How we work
 
