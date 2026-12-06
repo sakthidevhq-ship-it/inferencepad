@@ -579,3 +579,40 @@ Housecleaning (done by a subagent, commits `c08620d`, `de27ba6`, `850a873`): six
 Left open by it: prompt-processing time at 4 GB is quoted as 28-31, 28-32 and 28-37 s in different places; the stored responses say 28.1-43.6 s (`all-4G-m0`) and 26.0-36.8 s (`all-4G-m0.5`). To be replaced by today's numbers.
 
 Started 16:53: `tools/noise.sh nf` (detached). Suites in order, all 10 prompts each: ram-1, linux-1, pool-1 (these three are step 2), m05-1, ram-2, pool-2, m05-2, ram-t3, linux-2, m05-3, pool-t3, ram-3. Progress in `prof/suite/nf-queue.log`. Results to follow in the next entry.
+
+## 2026-12-06 (evening): all 10 prompts on three profiles; server prompt cache cripples the pool; the SSD slows down when hot
+
+Queue `tools/noise.sh nf`, focus box, prompt set 2, date pinned, 1,000-token cap. Stopped by hand after the third suite.
+
+| suite | tok/s | prompt processing, mean | text against in RAM |
+|---|---|---|---|
+| `nf-ram-1` (12G) | 7.62 | 8.7 s | reference; 9 of 9 unchanged prompts identical to `k4-ram` of 26 Nov |
+| `nf-linux-1` (4G) | 0.90 (0.74-1.13 per prompt) | 37.7 s (32.8-44.0) | identical on 10 of 10 |
+| `nf-pool-1` (4G, pool 2800) | 0.77 | 28.4 s (22.1-36.6) | identical on 10 of 10 |
+
+So the pool's "same text" holds on all 10 prompts, not only P6. Its speed does not: per prompt 1.59, 1.43, 0.90, 0.74, 0.60, 0.53, 0.62, 0.56, 0.55, 0.53 tok/s,
+below plain Linux from P4 on. SSD read per token went from about 455 MB (P1) to 1,043 MB (P6) and 1,145 MB (P9).
+
+Cause 1, found and fixed: llama-server keeps a copy of every finished prompt in its own memory (`--cache-ram`, default 8192 MiB), also with `cache_prompt: false` in the request.
+- Server memory in RAM (`nf-ram-1/cg.tsv`): 225 MB at the start, 381 MB after 10 prompts.
+- In `nf-pool-1`: anon 3,023 -> 3,156 MB, file cache 1,040 -> 907 MB. The weights every token needs (attention, output, router) take about 1 GB of file cache,
+  so once the cache fell below that they were read from the SSD again on every token: Linux CPU per 5 minutes went from 15 s to about 200 s.
+- Test in RAM, P1+P3+P5: default 225 -> 263 MB; with `--cache-ram 0` it stays at 236 MB. Text identical.
+- `tools/suite.sh` now always passes `--cache-ram 0`. Check `nf-poolcheck` (4G, pool 2800, P1 P3 P5 P6): 1.58, 1.56, 1.63, 1.60 tok/s, anon flat at 3,034 MB, text identical.
+- The Linux run has the same growth (anon 225 -> 381 MB) but 3.7 GB of cache to lose it from; its last two prompts were its slowest (0.79, 0.74).
+- Meaning for the pool: 2,800 MB leaves no room at 4 GB for anything that grows. A longer context or a second slot would do the same as the prompt cache did.
+
+Cause 2, found, not fixed: the SSD holding the model (nvme1, ESSENCORE) reads slower when hot.
+- P6 in `nf-poolcheck` does the same work as on 25 Nov (`env-4G-pool2800`): 65.2% of picks in the pool against 65.4%, 420 MB pulled per token against 418. Speed 1.60 against 2.20 tok/s.
+- Read speed inside the pool, from the `M` lines of the trace: 848 MB/s today, 1,293 MB/s on 25 Nov. 420 MB at those speeds is 495 ms against 325 ms; the measured gap per token is 167 ms.
+- Direct sequential reads right after the run (`dd`, 4 MB blocks, 1.2 GB each, machine idle), with the SSD temperature:
+  66 C 284 MB/s, 57 C 163, 57 C 226, 53 C 175, 55 C 424, 51 C 1,100, 49 C 757.
+- The SSD sat at 52 C before any run today and reached 67 C from loading the model alone (11.6 GB). So every capped run today started on a hot SSD.
+- Not known: the temperatures on 25 Nov (not logged), and whether the room, the lid or the two days of uptime make today different.
+- The suite now logs it: `temp.tsv` per suite (`tools/tempwatch.py`: SSD C, CPU C, CPU MHz every 2 s) and `ssd_c=start-end` per prompt in `meta.txt`.
+
+In RAM is also slower than on 26 Nov with identical text: 7.62 against 8.71 tok/s. CPU 78-88 C and 2.2-3.8 GHz during a one-prompt check. Not explained further.
+
+Restarted 19:41 as `tools/noise.sh nf2` with `--cache-ram 0`, the temperature log, and a wait before each suite until the SSD is at 48 C or has stopped cooling.
+Order: ram-1, linux-1, pool-1, m05-1, ram-2, pool-2, m05-2, linux-2, m05-3, ram-t3, pool-t3. Progress in `prof/suite/nf2-queue.txt`.
+The three `nf-*` suites above keep their numbers as the "prompt cache on" record; they are not part of the noise floor.

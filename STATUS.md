@@ -65,7 +65,9 @@ Older setup (6 threads, unpinned, all 10 prompts), not comparable with the table
 | 4 GB, Linux page cache | 1.31 | identical |
 | 4 GB, cache-aware routing, margin 0.5 | 2.16 | differs on all 10 prompts |
 
-Machine constants: SSD about 1.3 GB/s with direct 4.2 MB reads (measured). RAM delivers about 26 GB/s during generation (calculated from 11.2 tok/s x 2.3 GB per token, not measured).
+6 Dec, all 10 prompts, same box (LOG.md): in RAM 7.62 tok/s; 4 GB Linux 0.90; 4 GB pool 0.77 with the server's prompt cache on (1.59 on the first prompt, 0.53 by the sixth), 1.60 on four prompts with it off. Text identical to in RAM in every one.
+
+Machine constants: SSD about 1.3 GB/s with direct 4.2 MB reads when cool, a quarter of that when hot (measured, 6 Dec). RAM delivers about 26 GB/s during generation (calculated from 11.2 tok/s x 2.3 GB per token, not measured).
 
 ## What is established
 
@@ -78,7 +80,8 @@ Machine constants: SSD about 1.3 GB/s with direct 4.2 MB reads (measured). RAM d
 
 ## What is not established
 
-- **The pool's "same text" claim** rests on one prompt (P6).
+- **How fast the 4 GB runs really are.** The SSD slows down when hot (284 MB/s at 66 C against 1.1 GB/s at 51 C, 6 Dec), and loading the model alone takes it to about 65 C. The 25 Nov pool figure (2.20 tok/s, reads at 1,293 MB/s) was one prompt; on 6 Dec the same prompt with the same pool behaviour ran at 1.60 tok/s with reads at 848 MB/s. In-RAM speed was also lower on 6 Dec (7.6 against 8.7 tok/s, CPU at 78-88 C). Temperatures are logged from 6 Dec on.
+
 - **Quality of cache-aware routing.** Eight answers were read by hand and one had a factual reversal. There is no scoring script, and margin 0.5 does not repeat token for token (113, 113, 124 tokens over three runs).
 - **Noise.** Every configuration has run once; in-RAM speed varies 10-15% between prompts.
 - **Whether the 4 GB cap flatters the pool.** A cgroup cap makes the faulting thread do its own reclaim, which may make the Linux baseline look worse than a truly full machine would. The pool also uses huge pages while the Linux runs use 4 KB pages.
@@ -166,8 +169,8 @@ The ceiling is not reachable: it needs the whole model in RAM, and V4 Flash is 8
 | # | Implement | Learn |
 |---|---|---|
 | 1 | **Done 6 Dec** (LOG.md): date fixed to 2026-11-26 in the template; P4 reworded (it was stuck repeating one phrase, so no token cap would have helped); default cap now 1,000 tokens. Was: **Fix the prompt set.** Pin the date in the template; raise the token cap until every prompt answers (P2 and P4 produce no answer today; P4 fails even at 1,000 tokens) | Whether runs on different days can be compared at all |
-| 2 | **Running since 6 Dec** (`tools/noise.sh nf`, first three suites). **All 10 prompts in the focus box** on three profiles: in RAM, 4 GB Linux, 4 GB pool. About an hour | Whether "same text" holds for the pool beyond P6 |
-| 3 | **Running since 6 Dec** (same queue, about 6 hours). **Noise floor.** Baseline twice, any lossy variant three times, interleaved. Add a `-t 3` run to check for spinning threads | How big a difference has to be before it means anything |
+| 2 | **Done 6 Dec, with a caveat** (LOG.md): text is identical on all 10 prompts for Linux and for the pool. Speeds were taken with the server's prompt cache still on, which cripples the pool after two prompts; clean numbers come from the `nf2` queue. Was: **All 10 prompts in the focus box** on three profiles: in RAM, 4 GB Linux, 4 GB pool. About an hour | Whether "same text" holds for the pool beyond P6 |
+| 3 | **Running since 6 Dec 19:41** (`tools/noise.sh nf2`, 11 suites, progress in `prof/suite/nf2-queue.txt`). The first queue was stopped after three suites. **Noise floor.** Baseline twice, any lossy variant three times, interleaved. Add a `-t 3` run to check for spinning threads | How big a difference has to be before it means anything |
 | 4 | **Quality measure for lossy changes.** Sakthi's bar (25 Nov): compare experts picked against the baseline, and "high level correctness ... is good enough". The review asks for more: KL and top-1 agreement under teacher forcing, with random-swap and drop-the-4th-expert controls. Which bar applies is an open decision | How to tell that a routing change hurt |
 | 5 | **Better eviction in the pool.** Recency + frequency first; llama.cpp's GPU expert cache (`--moe-cache-mib`) already has such a rule to imitate | How much `h` moves at 216 slots, and at 77 slots where the rule matters most |
 | 6 | **Pool-aware routing, the gentle way.** Bonus on in-pool experts, re-rank, never touch the top one or two picks. Deliverable: the speed-against-quality curve Sakthi asked for on 22 Nov, one point per setting (margins 0, 0.1, 0.25, 0.5, 1.0; only 0.1 and 0.5 have ever run) | The trade-off, seen directly |

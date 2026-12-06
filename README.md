@@ -87,7 +87,8 @@ Output lands in `prof/suite/<name>/` (`trace.tsv`, `cg.tsv`, `ram.bin`, one `pNN
 |---|---|
 | `tools/experts.py <run dir>` | Which experts each token used and whether each was in RAM. The suite runs it on each `pNN` when it finishes (output in `pNN/experts.txt`) |
 | `tools/suitesum.py <suite> [<suite> ...]` | Per prompt: tokens, tokens/sec, prompt seconds, finish reason, and whether the text is identical to the first suite. Totals per suite |
-| `tools/noise.sh <tag>` | Queue of repeated suites for the noise floor (in RAM, 4 GB Linux, 4 GB pool, routing margin 0.5, 3 threads). Run detached; progress in `prof/suite/<tag>-queue.log`; restarts where it stopped |
+| `tools/noise.sh <tag>` | Queue of repeated suites for the noise floor (in RAM, 4 GB Linux, 4 GB pool, routing margin 0.5, 3 threads). Run detached; progress in `prof/suite/<tag>-queue.txt`; restarts where it stopped; lets the SSD cool before each suite. Do not edit it or `suite.sh` while it runs |
+| `tools/tempwatch.py <disk> <out.tsv>` | SSD and CPU temperature and CPU frequency every 2 s. The suite starts it (`temp.tsv`) |
 | `tools/summary.py <baseline pNN> <pNN> ...` | One table of the main numbers, runs as columns |
 | `tools/matrix.py <baseline suite> <suite> ...` | Whole suites compared prompt by prompt, with answers |
 | `tools/where.py <pNN>` | Where the time went per generated token |
@@ -119,10 +120,11 @@ curl http://<thinkpad-ip>:8080/v1/chat/completions -H "Content-Type: application
 4. Runs made up to 26 Nov can only be compared within one day: the date sat in the prompt template and changed the text. Since 6 Dec the suite fixes the date to 2026-11-26 (checked: P1, P3, P5 and P6 reproduce the 26 Nov text exactly), so runs from different days are comparable as long as they use the same template and prompt set (both are recorded in `meta.txt`).
 5. Collect picks in RAM, not under the cap. Picks do not depend on the cap, and an in-RAM run takes a minute against eight.
 6. Use a 12 GB cap for in-RAM runs, not "none". The 25 Nov outage hit seconds into an uncapped run.
-7. One fresh server per run; the suite restarts it and drops the model from the file cache first.
+7. One fresh server per run; the suite restarts it and drops the model from the file cache first. It also starts the server with `--cache-ram 0`: by default llama-server keeps every finished prompt in its own memory, which at 4 GB pushes model weights out as a suite goes on (6 Dec).
 8. Long suites run detached. They survive an SSH drop, not a laptop outage.
 9. Name runs by what they test and by prompt number (P1 to P10), not by prompt text.
 10. Write each number with how it was got: measured, calculated or scaled, and at what thread count.
+12. A speed under the cap only counts with the SSD temperature next to it (`ssd_c=` in `meta.txt`, `temp.tsv`). The SSD reads several times slower when hot.
 11. Ask before any sudo, boot or disk change. The Windows drive is left untouched.
 
 ## How we work
