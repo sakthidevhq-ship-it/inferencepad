@@ -2,22 +2,27 @@
 # Noise floor: the same suites several times, interleaved, in the focus box (2 cores / 4 threads, 4 GB).
 # Usage: tools/noise.sh <tag>          e.g. tools/noise.sh nf   -> prof/suite/nf-ram-1, nf-linux-1, nf-pool-1, ...
 # Run it detached (it takes about 6 hours):  setsid nohup tools/noise.sh nf > /dev/null 2>&1 &
-# Progress and one line per finished suite go to prof/suite/<tag>-queue.log. A suite that already has its
+# Progress and one line per finished suite go to prof/suite/<tag>-queue.txt. A suite that already has its
 # "done" marker is skipped, so the same command carries on after an outage.
+# Before each suite it waits until the SSD is at or below COOL (default 42 C), at most 20 minutes: a hot SSD reads several times slower.
 # Order: the first three are "all 10 prompts on three profiles"; the rest repeat them and add the lossy
 # variant (cache-aware routing, margin 0.5) three times and a 3-thread run.
 cd "$(dirname "$0")/.."
-TAG=${1:?tag}; LOG=prof/suite/$TAG-queue.log; mkdir -p prof/suite
+TAG=${1:?tag}; LOG=prof/suite/$TAG-queue.txt; mkdir -p prof/suite
 say() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+DISK=$(lsblk -no PKNAME "$(df --output=source models | tail -1)")
+ssdc() { echo $(( $(cat /sys/block/$DISK/device/hwmon*/temp1_input 2>/dev/null | head -1) / 1000 )); }
+cool() { local t=0; while [ "$(ssdc)" -gt "${COOL:-42}" ] && [ $t -lt 120 ]; do sleep 10; t=$((t+1)); done; }   # wait for the SSD to cool (at most 20 min)
 temp() { for h in /sys/class/hwmon/hwmon*; do [ "$(cat $h/name)" = k10temp ] && echo $(( $(cat $h/temp1_input) / 1000 )); done; }
 run() {  # run <name> <cap> [VAR=value ...]
   local name=$TAG-$1 cap=$2; shift 2
   if [ -e "prof/suite/$name/done" ]; then say "skip $name (done)"; return; fi
-  say "start $name cap=$cap $* | cpu $(temp) C"
+  local c0; c0=$(ssdc); cool
+  say "start $name cap=$cap $* | cpu $(temp) C | ssd $(ssdc) C (was $c0 C before the cool-down)"
   env "$@" tools/suite.sh "$name" "$cap" > "prof/suite/$name.out" 2>&1
   local n; n=$(ls prof/suite/$name/p*/response-1.json 2>/dev/null | wc -l)
   [ "$n" -ge 10 ] && touch "prof/suite/$name/done"
-  say "end   $name: $n responses | cpu $(temp) C | $(python3 tools/suitesum.py prof/suite/$name 2>&1 | tail -1)"
+  say "end   $name: $n responses | cpu $(temp) C | ssd $(ssdc) C | $(python3 tools/suitesum.py prof/suite/$name 2>&1 | tail -1)"
 }
 say "queue $TAG: power $(cat /sys/class/power_supply/AC/online 2>/dev/null) profile $(cat /sys/firmware/acpi/platform_profile 2>/dev/null) commit $(git rev-parse --short HEAD)"
 run ram-1   12G
@@ -27,9 +32,8 @@ run m05-1   4G GGML_ROUTE_MARGIN=0.5
 run ram-2   12G
 run pool-2  4G POOL=2800
 run m05-2   4G GGML_ROUTE_MARGIN=0.5
-run ram-t3  12G THREADS=3
 run linux-2 4G
 run m05-3   4G GGML_ROUTE_MARGIN=0.5
+run ram-t3  12G THREADS=3
 run pool-t3 4G POOL=2800 THREADS=3
-run ram-3   12G
 say "queue $TAG finished"

@@ -1,0 +1,7 @@
+2026-12-06 16:53:51 queue nf: power 1 profile balanced commit 14a48b8
+2026-12-06 16:53:51 start nf-ram-1 cap=12G  | cpu 68 C
+2026-12-06 17:02:20 end   nf-ram-1: 10 responses | cpu 84 C |   10 prompts, 2900 tokens, 7.62 tok/s, prompt 8.7 s mean, 0 cut off, 0 empty answers
+2026-12-06 17:02:20 start nf-linux-1 cap=4G  | cpu 84 C
+2026-12-06 18:03:27 end   nf-linux-1: 10 responses | cpu 64 C |   10 prompts, 2900 tokens, 0.90 tok/s, prompt 37.7 s mean, 0 cut off, 0 empty answers
+2026-12-06 18:03:27 start nf-pool-1 cap=4G POOL=2800 | cpu 64 C
+2026-12-06 18:56:38 queue stopped by hand after linux-1: pool-1 slows down from the third prompt on (server memory grows, see LOG.md); pool-1 left to finish

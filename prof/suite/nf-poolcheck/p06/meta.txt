@@ -1,0 +1,1 @@
+cap=4G cpus=0-3 threads=4 exe=./build/bin/llama-server load_s=43.700691294 max_tokens=1000 req_start_ns=158078294319406 req_end_ns=158215375794550 ssd_mb=89837 margin=0 pool=2800 logging=light template=prompts/template-20b-2026-11-26.jinja prompts=prompts/set2.txt prompt=Compute 17 x 23 - 144 / 12. Show the steps briefly.

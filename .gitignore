@@ -12,3 +12,6 @@ prof/*/trace.tsv
 src.orig
 prof/suite/*/trace.tsv
 prof/suite/*/ram.bin
+# repeated runs (noise floor): keep answers, meta and summaries, not the per-token pick and score tables
+prof/suite/nf*/p*/picks.tsv
+prof/suite/nf*/p*/scores.tsv

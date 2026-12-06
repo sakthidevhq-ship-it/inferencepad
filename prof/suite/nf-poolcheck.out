@@ -1,0 +1,5 @@
+== poolcheck | cap 4G | cpus 0-3, 4 threads | margin 0 | pool 2800 | template prompts/template-20b-2026-11-26.jinja | load 43.700691294s
+   p1: prompt 84 tok 33.3s | gen 343 tok 216.6s 1.58 tok/s | finish=stop | SSD 156714 MB
+   p3: prompt 88 tok 27.2s | gen 124 tok 79.0s 1.56 tok/s | finish=stop | SSD 67160 MB
+   p5: prompt 84 tok 26.1s | gen 139 tok 84.8s 1.63 tok/s | finish=stop | SSD 71989 MB
+   p6: prompt 85 tok 25.5s | gen 179 tok 111.6s 1.60 tok/s | finish=stop | SSD 89837 MB
