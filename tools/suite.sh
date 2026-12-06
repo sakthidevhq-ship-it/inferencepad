@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 # Run a set of prompts through one server (source build with tracing), optionally under a RAM cap and a routing policy.
-# Usage: tools/suite.sh <name> <cap e.g. 4G | none> [max_tokens=400] [first N prompts=all]
-# Env:   ONLY="3 5 7" (run only these prompt numbers)   PROMPTS=prompts/set1.txt   GGML_ROUTE_MARGIN=<m> (prefer experts already in RAM; changes output)   EXTRA="<server flags>"
+# Usage: tools/suite.sh <name> <cap e.g. 4G | none> [max_tokens=1000] [first N prompts=all]
+# Env:   ONLY="3 5 7" (run only these prompt numbers)   PROMPTS=prompts/set2.txt   GGML_ROUTE_MARGIN=<m> (prefer experts already in RAM; changes output)   EXTRA="<server flags>"
 #        POOL=<MB> (expert pool: the server keeps experts in its own slots and loads/drops them itself, see patches/apply_pool.py)
 #        CPUS=0-3 THREADS=4 (default: the benchmark device, 2 cores / 4 threads; the server is pinned to these logical CPUs with taskset.
 #          CPUS=all THREADS=6 gives the old setup with no pinning). The logging helpers are kept on CPUs 6-11, away from the server.
+#        TEMPLATE=prompts/template-20b-2026-11-26.jinja (the model's own prompt template with "Current date" fixed to 2026-11-26, so runs
+#          on different days give the same text. TEMPLATE=model uses the template inside the model file, which puts in today's date)
 #        EXACT=1 (also check what is in RAM inside the server before/after every step: exact, but slows the run)
 # Logging is kept out of the measurement: the trace goes through a pipe to a writer outside the RAM cap, and what is in RAM
 # CPU time and stall time come from tools/cgwatch.py (-> cg.tsv, needs a cap), and what is in RAM
 # is sampled by tools/ramwatch.py, a separate process outside the cap (-> ram.bin, and a small shared file the routing policy reads).
-# Writes prof/suite/<name>/trace.tsv and prof/suite/<name>/pNN/{meta.txt,response-1.json}; then run tools/experts.py on each pNN.
+# Writes prof/suite/<name>/trace.tsv and prof/suite/<name>/pNN/{meta.txt,response-1.json,experts.txt} (tools/experts.py is run on each pNN at the end).
 cd "$(dirname "$0")/.."
-NAME=$1; CAP=$2; N=${3:-400}; FIRST=${4:-999}
-PROMPTS=${PROMPTS:-prompts/set1.txt}; EXE=./build/bin/llama-server
+NAME=$1; CAP=$2; N=${3:-1000}; FIRST=${4:-999}
+PROMPTS=${PROMPTS:-prompts/set2.txt}; EXE=./build/bin/llama-server
+TEMPLATE=${TEMPLATE:-prompts/template-20b-2026-11-26.jinja}; TPL=(); [ "$TEMPLATE" != model ] && TPL=(--chat-template-file "$TEMPLATE")
 M=models/gpt-oss-20b-Q4_K_M.gguf; IP=$(tailscale ip -4); OUT=prof/suite/$NAME
 DISK=$(lsblk -no PKNAME "$(df --output=source "$M" | tail -1)")
 rd() { echo $(( $(awk '{print $3}' /sys/block/$DISK/stat) / 2048 )); }
@@ -30,12 +33,12 @@ export GGML_ROUTE_RAMFILE="$RAMF"
 [ -n "$POOL" ] && export GGML_EXPERT_POOL_MB="$POOL"
 WRAP=(); [ "$CAP" != none ] && WRAP=(systemd-run --user --scope --quiet --unit="suite-$$" -p MemoryMax="$CAP" -p MemorySwapMax=0)
 T0=$(date +%s.%N)
-"${WRAP[@]}" "${PIN[@]}" "$EXE" -m "$M" --alias gpt-oss-20b --host "$IP" --port 8080 -t "$THREADS" -c 4096 --jinja --no-repack $EXTRA > server.log 2>&1 &
+"${WRAP[@]}" "${PIN[@]}" "$EXE" -m "$M" --alias gpt-oss-20b --host "$IP" --port 8080 -t "$THREADS" -c 4096 --jinja "${TPL[@]}" --no-repack $EXTRA > server.log 2>&1 &
 until curl -sf "http://$IP:8080/health" >/dev/null 2>&1; do sleep 0.3; pgrep -f "[l]lama-server.*--alias gpt-oss-20b" >/dev/null || { echo "server died"; tail -5 server.log; exit 1; }; done
 LOAD=$(echo "$(date +%s.%N) - $T0" | bc)
 CGW=; SPID=$(pgrep -f "[l]lama-server.*--alias gpt-oss-20b" | head -1)
 if [ "$CAP" != none ]; then "${HELP[@]}" python3 tools/cgwatch.py "/sys/fs/cgroup$(cut -d: -f3 /proc/$SPID/cgroup)" "$OUT/cg.tsv" & CGW=$!; fi   # CPU time and stall counters of the capped group
-echo "== $NAME | cap $CAP | cpus $CPUS, $THREADS threads | margin ${GGML_ROUTE_MARGIN:-0} | load ${LOAD}s"
+echo "== $NAME | cap $CAP | cpus $CPUS, $THREADS threads | margin ${GGML_ROUTE_MARGIN:-0} | pool ${POOL:-0} | template $TEMPLATE | load ${LOAD}s"
 i=0
 while IFS= read -r PROMPT && [ $i -lt "$FIRST" ]; do
   [ -z "$PROMPT" ] && continue
@@ -45,7 +48,7 @@ while IFS= read -r PROMPT && [ $i -lt "$FIRST" ]; do
   R1=$(rd); M0=$(python3 -c "import time; print(time.monotonic_ns())")
   curl -s -m 3000 "http://$IP:8080/v1/chat/completions" -H "Content-Type: application/json" -d "$BODY" > "$D/response-1.json"
   M1=$(python3 -c "import time; print(time.monotonic_ns())"); MBR=$(( $(rd) - R1 ))
-  echo "cap=$CAP cpus=$CPUS threads=$THREADS exe=$EXE load_s=$LOAD max_tokens=$N req_start_ns=$M0 req_end_ns=$M1 ssd_mb=$MBR margin=${GGML_ROUTE_MARGIN:-0} pool=${POOL:-0} logging=$([ -n "$EXACT" ] && echo exact || echo light) prompt=$PROMPT" > "$D/meta.txt"
+  echo "cap=$CAP cpus=$CPUS threads=$THREADS exe=$EXE load_s=$LOAD max_tokens=$N req_start_ns=$M0 req_end_ns=$M1 ssd_mb=$MBR margin=${GGML_ROUTE_MARGIN:-0} pool=${POOL:-0} logging=$([ -n "$EXACT" ] && echo exact || echo light) template=$TEMPLATE prompts=$PROMPTS prompt=$PROMPT" > "$D/meta.txt"
   python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); t=r["timings"]; print("   p%s: prompt %d tok %.1fs | gen %d tok %.1fs %.2f tok/s | finish=%s | SSD %s MB" % (sys.argv[2], t["prompt_n"], t["prompt_ms"]/1000, t["predicted_n"], t["predicted_ms"]/1000, t["predicted_per_second"], r["choices"][0]["finish_reason"], sys.argv[3]))' "$D/response-1.json" "$i" "$MBR"
 done < "$PROMPTS"
 ./stop.sh >/dev/null
