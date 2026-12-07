@@ -1,0 +1,48 @@
+run: prof/suite/nf2-pool-2/p03  cap=4G  123 generated tokens traced, 11808 expert picks (24 layers x 4 per token)
+prompt batches (tokens per run): [61, 23, 4]
+routing policy: margin=0, 0 of 11808 picks swapped for an expert already in RAM (0.0%), mean score given up 0.00
+what was in RAM: 11808 picks checked exactly inside the server, 0 taken from outside samples (median age - ms), 0 unknown
+
+experts, state in RAM just before use:  full 65.2%   partial 0.1%   none 34.6%
+expert bytes needed 1212 MB/token; already in RAM 65.3%; pulled in during the step 421 MB/token
+
+other weights, state before use (count of token x tensor):
+
+per layer: distinct experts used | picks covered by the 4 / 8 / 16 most used | in RAM before: full / partial / none
+  layer  1   32 of 32 |  21% /  40% /  67% |  45% /   0% /  55%
+  layer  2   32 of 32 |  30% /  50% /  77% |  53% /   0% /  47%
+  layer  3   31 of 32 |  30% /  53% /  81% |  59% /   0% /  41%
+  layer  4   29 of 32 |  42% /  63% /  87% |  65% /   0% /  35%
+  layer  5   26 of 32 |  35% /  63% /  92% |  70% /   0% /  30%
+  layer  6   30 of 32 |  38% /  60% /  84% |  63% /   0% /  37%
+  layer  7   32 of 32 |  27% /  49% /  77% |  59% /   1% /  40%
+  layer  8   31 of 32 |  29% /  50% /  79% |  58% /   0% /  41%
+  layer  9   30 of 32 |  29% /  50% /  78% |  61% /   1% /  38%
+  layer 10   28 of 32 |  36% /  60% /  88% |  69% /   0% /  31%
+  layer 11   25 of 32 |  40% /  67% /  92% |  74% /   0% /  26%
+  layer 12   25 of 32 |  46% /  71% /  92% |  74% /   0% /  26%
+  layer 13   26 of 32 |  43% /  67% /  91% |  74% /   0% /  26%
+  layer 14   25 of 32 |  49% /  70% /  94% |  78% /   0% /  22%
+  layer 15   31 of 32 |  38% /  60% /  86% |  68% /   0% /  31%
+  layer 16   29 of 32 |  35% /  57% /  83% |  68% /   0% /  32%
+  layer 17   31 of 32 |  32% /  52% /  80% |  69% /   0% /  31%
+  layer 18   29 of 32 |  31% /  56% /  84% |  70% /   0% /  30%
+  layer 19   32 of 32 |  32% /  53% /  77% |  60% /   0% /  40%
+  layer 20   32 of 32 |  34% /  55% /  83% |  67% /   0% /  33%
+  layer 21   30 of 32 |  29% /  51% /  81% |  65% /   0% /  35%
+  layer 22   31 of 32 |  32% /  53% /  82% |  67% /   0% /  33%
+  layer 23   31 of 32 |  30% /  52% /  80% |  65% /   0% /  35%
+  layer 24   30 of 32 |  31% /  51% /  80% |  65% /   0% /  35%
+
+all 768 experts: 60 never picked; most used quarter (192) covers 57% of picks; half (384) covers 84%
+
+in RAM before use, by how many tokens ago this layer last picked the same expert:
+  1            4746 picks (40.2%) | full 100.0%  partial   0.0%  none   0.0%
+  2            1692 picks (14.3%) | full 100.0%  partial   0.0%  none   0.0%
+  3-4          1794 picks (15.2%) | full  61.5%  partial   0.9%  none  37.6%
+  5-8          1238 picks (10.5%) | full   3.7%  partial   0.0%  none  96.3%
+  9-16          867 picks ( 7.3%) | full   0.0%  partial   0.0%  none 100.0%
+  17-32         535 picks ( 4.5%) | full   0.0%  partial   0.0%  none 100.0%
+  33-64         211 picks ( 1.8%) | full   0.0%  partial   0.0%  none 100.0%
+  65+            17 picks ( 0.1%) | full   0.0%  partial   0.0%  none 100.0%
+  first time    708 picks ( 6.0%) | full  16.0%  partial   0.1%  none  83.9%

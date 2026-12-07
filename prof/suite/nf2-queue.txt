@@ -1,0 +1,36 @@
+2026-12-06 19:41:44 queue nf2: power 1 profile balanced commit e88b5b7
+2026-12-06 19:45:45 start nf2-ram-1 cap=12G  | cpu 53 C | ssd 50 C (was 58 C before the cool-down)
+2026-12-06 19:54:30 end   nf2-ram-1: 10 responses | cpu 84 C | ssd 58 C |   10 prompts, 2900 tokens, 7.43 tok/s, prompt 7.8 s mean, 0 cut off, 0 empty answers
+2026-12-06 19:58:32 start nf2-linux-1 cap=4G  | cpu 54 C | ssd 50 C (was 58 C before the cool-down)
+2026-12-06 21:07:40 end   nf2-linux-1: 10 responses | cpu 69 C | ssd 66 C |   10 prompts, 2900 tokens, 0.79 tok/s, prompt 43.4 s mean, 0 cut off, 0 empty answers
+2026-12-06 21:11:31 start nf2-pool-1 cap=4G POOL=2800 | cpu 46 C | ssd 50 C (was 67 C before the cool-down)
+2026-12-06 21:59:18 end   nf2-pool-1: 10 responses | cpu 88 C | ssd 67 C |   10 prompts, 2900 tokens, 1.16 tok/s, prompt 30.8 s mean, 0 cut off, 0 empty answers
+2026-12-06 22:03:50 start nf2-m05-1 cap=4G GGML_ROUTE_MARGIN=0.5 | cpu 46 C | ssd 51 C (was 67 C before the cool-down)
+2026-12-06 22:45:50 end   nf2-m05-1: 10 responses | cpu 86 C | ssd 67 C |   10 prompts, 2821 tokens, 1.36 tok/s, prompt 39.3 s mean, 0 cut off, 0 empty answers
+2026-12-06 22:49:52 start nf2-ram-2 cap=12G  | cpu 44 C | ssd 50 C (was 67 C before the cool-down)
+2026-12-06 22:58:51 end   nf2-ram-2: 10 responses | cpu 69 C | ssd 56 C |   10 prompts, 2900 tokens, 7.14 tok/s, prompt 8.3 s mean, 0 cut off, 0 empty answers
+2026-12-06 23:01:42 start nf2-pool-2 cap=4G POOL=2800 | cpu 46 C | ssd 51 C (was 57 C before the cool-down)
+2026-12-06 23:44:05 end   nf2-pool-2: 10 responses | cpu 81 C | ssd 67 C |   10 prompts, 2900 tokens, 1.32 tok/s, prompt 29.7 s mean, 0 cut off, 0 empty answers
+2026-12-06 23:47:36 start nf2-m05-2 cap=4G GGML_ROUTE_MARGIN=0.5 | cpu 45 C | ssd 50 C (was 67 C before the cool-down)
+2026-12-07 00:26:17 end   nf2-m05-2: 10 responses | cpu 90 C | ssd 67 C |   10 prompts, 2959 tokens, 1.55 tok/s, prompt 36.6 s mean, 1 cut off, 1 empty answers
+2026-12-07 00:30:18 start nf2-linux-2 cap=4G  | cpu 53 C | ssd 51 C (was 67 C before the cool-down)
+2026-12-07 01:36:41 end   nf2-linux-2: 10 responses | cpu 99 C | ssd 67 C |   10 prompts, 2900 tokens, 0.81 tok/s, prompt 37.4 s mean, 0 cut off, 0 empty answers
+2026-12-07 01:40:13 start nf2-m05-3 cap=4G GGML_ROUTE_MARGIN=0.5 | cpu 49 C | ssd 51 C (was 67 C before the cool-down)
+2026-12-07 02:17:32 end   nf2-m05-3: 10 responses | cpu 89 C | ssd 61 C |   10 prompts, 3335 tokens, 1.81 tok/s, prompt 35.3 s mean, 1 cut off, 1 empty answers
+2026-12-07 02:19:12 start nf2-ram-t3 cap=12G THREADS=3 | cpu 50 C | ssd 50 C (was 63 C before the cool-down)
+2026-12-07 02:27:24 end   nf2-ram-t3: 10 responses | cpu 91 C | ssd 54 C |   10 prompts, 2900 tokens, 7.79 tok/s, prompt 7.8 s mean, 0 cut off, 0 empty answers
+2026-12-07 02:28:55 start nf2-pool-t3 cap=4G POOL=2800 THREADS=3 | cpu 54 C | ssd 51 C (was 55 C before the cool-down)
+2026-12-07 03:04:20 end   nf2-pool-t3: 10 responses | cpu 73 C | ssd 59 C |   10 prompts, 2900 tokens, 1.60 tok/s, prompt 26.3 s mean, 0 cut off, 0 empty answers
+2026-12-07 03:04:20 queue nf2 finished
+2026-12-07 03:04:26 extra nf2: power 1 profile performance fan status: enabled speed: 3200 level: auto  commit 1028c55
+2026-12-07 03:05:26 start nf2-ram-3 cap=12G  | cpu 44 C | ssd 50 C (was 59 C before the cool-down)
+2026-12-07 03:13:26 end   nf2-ram-3: 10 responses | cpu 92 C | ssd 52 C |   10 prompts, 2900 tokens, 8.01 tok/s, prompt 7.1 s mean, 0 cut off, 0 empty answers
+2026-12-07 03:13:36 start nf2-linux-3 cap=4G  | cpu 76 C | ssd 51 C (was 52 C before the cool-down)
+2026-12-07 04:13:21 end   nf2-linux-3: 10 responses | cpu 82 C | ssd 58 C |   10 prompts, 2900 tokens, 0.90 tok/s, prompt 32.7 s mean, 0 cut off, 0 empty answers
+2026-12-07 04:13:21 extra nf2 finished
+2026-12-07 04:15:35 extra2 nf2: power 1 profile performance fan status: enabled speed: 1800 level: auto  commit 1028c55
+2026-12-07 04:15:35 start nf2-pool-3 cap=4G POOL=2800 | cpu 42 C | ssd 47 C (was 47 C before the cool-down)
+2026-12-07 04:48:41 end   nf2-pool-3: 10 responses | cpu 84 C | ssd 58 C |   10 prompts, 2900 tokens, 1.71 tok/s, prompt 24.0 s mean, 0 cut off, 0 empty answers
+2026-12-07 04:49:31 start nf2-pool-t3b cap=4G POOL=2800 THREADS=3 | cpu 51 C | ssd 50 C (was 60 C before the cool-down)
+2026-12-07 05:23:55 end   nf2-pool-t3b: 10 responses | cpu 79 C | ssd 58 C |   10 prompts, 2900 tokens, 1.66 tok/s, prompt 26.4 s mean, 0 cut off, 0 empty answers
+2026-12-07 05:23:55 extra2 nf2 finished

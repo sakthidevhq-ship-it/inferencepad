@@ -1,0 +1,1 @@
+cap=4G cpus=0-3 threads=3 exe=./build/bin/llama-server load_s=26.773884917 max_tokens=1000 req_start_ns=193018016572274 req_end_ns=193169565874907 ssd_mb=107401 ssd_c=67-67 margin=0 pool=2800 logging=light template=prompts/template-20b-2026-11-26.jinja prompts=prompts/set2.txt prompt=Explain what a page fault is in an operating system, in 3 sentences.

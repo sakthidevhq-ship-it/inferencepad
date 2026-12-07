@@ -89,6 +89,7 @@ Output lands in `prof/suite/<name>/` (`trace.tsv`, `cg.tsv`, `ram.bin`, one `pNN
 | `tools/suitesum.py <suite> [<suite> ...]` | Per prompt: tokens, tokens/sec, prompt seconds, finish reason, and whether the text is identical to the first suite. Totals per suite |
 | `tools/noise.sh <tag>` | Queue of repeated suites for the noise floor (in RAM, 4 GB Linux, 4 GB pool, routing margin 0.5, 3 threads). Run detached; progress in `prof/suite/<tag>-queue.txt`; restarts where it stopped; lets the SSD cool before each suite. Do not edit it or `suite.sh` while it runs |
 | `tools/tempwatch.py <disk> <out.tsv>` | SSD and CPU temperature and CPU frequency every 2 s. The suite starts it (`temp.tsv`) |
+| `tools/nfsum.py <suite> [<suite> ...]` | One line per suite: tokens/sec, per-prompt range, prompt seconds, SSD MB per token and MB/s during generation, mean SSD and CPU temperature and CPU MHz over the prompts |
 | `tools/summary.py <baseline pNN> <pNN> ...` | One table of the main numbers, runs as columns |
 | `tools/matrix.py <baseline suite> <suite> ...` | Whole suites compared prompt by prompt, with answers |
 | `tools/where.py <pNN>` | Where the time went per generated token |
@@ -126,6 +127,7 @@ curl http://<thinkpad-ip>:8080/v1/chat/completions -H "Content-Type: application
 10. Write each number with how it was got: measured, calculated or scaled, and at what thread count.
 11. Ask before any sudo, boot or disk change. The Windows drive is left untouched.
 12. A speed under the cap only counts with the SSD temperature next to it (`ssd_c=` in `meta.txt`, `temp.tsv`). The SSD reads several times slower when hot.
+13. Compare speeds only between suites run back to back, and only believe a difference well above 15%. The same configuration moved 12-14% between runs and up to 47% over one night (7 Dec). Keep the platform profile and fan setting fixed for a whole queue and write them down.
 
 ## How we work
 

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 6 Dec 2026 (next steps 1 to 3; the rest is as of 1 Dec). Read this first; it is the one page that says where the project stands and what comes next.
+Last updated: 7 Dec 2026 (next steps 1 to 3 and the numbers of 6-7 Dec; the rest is as of 1 Dec). Read this first; it is the one page that says where the project stands and what comes next.
 
 | For | Go to |
 |---|---|
@@ -65,14 +65,29 @@ Older setup (6 threads, unpinned, all 10 prompts), not comparable with the table
 | 4 GB, Linux page cache | 1.31 | identical |
 | 4 GB, cache-aware routing, margin 0.5 | 2.16 | differs on all 10 prompts |
 
-6 Dec, all 10 prompts, same box (LOG.md): in RAM 7.62 tok/s; 4 GB Linux 0.90; 4 GB pool 0.77 with the server's prompt cache on (1.59 on the first prompt, 0.53 by the sixth), 1.60 on four prompts with it off. Text identical to in RAM in every one.
+Night of 6-7 Dec, all 10 prompts, same box, 15 suites (LOG.md, 7 Dec). Text identical to in RAM in every lossless suite. Speeds rose through the night, so read each row as a range:
+
+| Run | Tokens/sec, in the order run | Prompt processing | SSD read per token |
+|---|---|---|---|
+| In RAM | 7.43, 7.14, 8.01 | 7-8 s | 0 MB |
+| 4 GB, Linux page cache | 0.79, 0.81, 0.90 | 33-43 s | 564 MB |
+| 4 GB, own expert pool (2,800 MB) | 1.16, 1.32, 1.71 | 24-31 s | 495 MB |
+| 4 GB, Linux, cache-aware routing, margin 0.5 | 1.36, 1.41, 1.51 (without two looping prompts) | 35-39 s | 237-292 MB |
+| 3 threads instead of 4 | in RAM 7.79 (4 threads right after: 8.01); pool 1.66 (4 threads right before: 1.71) | | |
+
+Pool against plain Linux in the three pairs run back to back: 1.47x, 1.63x, 1.90x.
+
+6 Dec afternoon, with the server's prompt cache still on (LOG.md): in RAM 7.62 tok/s; 4 GB Linux 0.90; 4 GB pool 0.77 (1.59 on the first prompt, 0.53 by the sixth). Kept as the record of what the prompt cache does.
 
 Machine constants: SSD about 1.3 GB/s with direct 4.2 MB reads when cool, a quarter of that when hot (measured, 6 Dec). RAM delivers about 26 GB/s during generation (calculated from 11.2 tok/s x 2.3 GB per token, not measured).
 
 ## What is established
 
 - 87% of the 20b file is expert weights. Under a 4 GB cap the expert step is 91% of generation time; about a third of that was Linux page handling and the rest waiting on the SSD.
-- The expert pool (own slots, direct reads, LRU) doubles speed at 4 GB with unchanged output. The gain came from removing Linux page handling, not from smarter eviction.
+- The expert pool (own slots, direct reads, LRU) is 1.5 to 1.9 times plain Linux at 4 GB with unchanged output on all 10 prompts (three back-to-back pairs, 6-7 Dec; 2.0 times on P6 alone on 25 Nov). The gain came from removing Linux page handling, not from smarter eviction.
+- The same configuration does not repeat in speed: over one night in RAM moved 12%, plain Linux 14% and the pool 47%, always upward as the night went on. A difference only counts between suites run back to back.
+- 3 threads give the same speed as 4, in RAM and with the pool (3% apart, back to back).
+- llama-server's own prompt cache (`--cache-ram`) starves the pool at 4 GB; the suite turns it off.
 - Fewer cores cost little: 6 cores to 2 cores took in-RAM speed from about 11 to 9.3 tokens/sec.
 - Parallel reads add almost nothing (2.13 against 2.09 tokens/sec).
 - Always using 6 or 8 experts per token, in RAM, keeps answers correct on the 10 prompts, shows no gain, and costs 24% / 39% of speed.
@@ -80,14 +95,14 @@ Machine constants: SSD about 1.3 GB/s with direct 4.2 MB reads when cool, a quar
 
 ## What is not established
 
-- **How fast the 4 GB runs really are.** The SSD slows down when hot (284 MB/s at 66 C against 1.1 GB/s at 51 C, 6 Dec), and loading the model alone takes it to about 65 C. The 25 Nov pool figure (2.20 tok/s, reads at 1,293 MB/s) was one prompt; on 6 Dec the same prompt with the same pool behaviour ran at 1.60 tok/s with reads at 848 MB/s. In-RAM speed was also lower on 6 Dec (7.6 against 8.7 tok/s, CPU at 78-88 C). Temperatures are logged from 6 Dec on.
+- **How fast the 4 GB runs really are, and what the SSD could do if kept cool.** The SSD slows down when hot (284 MB/s at 66 C against 1.1 GB/s at 51 C, 6 Dec). In every capped suite of 6-7 Dec it read 67-68 C for the whole run while its throughput still rose through the night; the reading that it slows itself to hold that temperature is not tested, and room temperature was not logged. The 25 Nov pool figure (2.20 tok/s on P6) has not been reached again: P6 ran 1.34 to 1.77 with the pool. Cooling the drive is untested (fan control needs sudo).
 
-- **Quality of cache-aware routing.** Eight answers were read by hand and one had a factual reversal. There is no scoring script, and margin 0.5 does not repeat token for token (113, 113, 124 tokens over three runs).
-- **Noise.** Every configuration has run once; in-RAM speed varies 10-15% between prompts.
+- **Quality of cache-aware routing.** Eight answers were read by hand and one had a factual reversal. There is no scoring script. Margin 0.5 does not repeat: three runs on 6-7 Dec gave three different texts on all 10 prompts, and 2 of the 30 answers were lost to a reasoning loop that ran to the token cap. Its speed was about level with the lossless pool (1.07x and 1.17x).
+- **What drives the drift.** Speeds rose through the night in every configuration. SSD heat is the suspect for the capped runs and CPU clock for in RAM (7.14 tok/s at 2,985 MHz, 8.01 at 3,520 MHz). The platform profile was switched from `balanced` to `performance` at 21:02 on 6 Dec, mid-queue; its own effect is not separated from time of night.
 - **Whether the 4 GB cap flatters the pool.** A cgroup cap makes the faulting thread do its own reclaim, which may make the Linux baseline look worse than a truly full machine would. The pool also uses huge pages while the Linux runs use 4 KB pages.
 - **Whether 20b's expert reuse carries over.** This is the premise most likely to fail: V4 Flash is trained with explicit load balancing, which pushes expert usage toward uniform. The 20b data puts the V4 Flash hit rate anywhere from 17% to 89%.
 - **Sakthi's actual extra-experts idea.** Only "always 6 or 8" was tested. The narrower version (extras only when already in RAM, inside the pool) and its cost under the 4 GB cap are untested, and showing a benefit needs a harder prompt set.
-- **Whether in-RAM speed is at the hardware limit.** The 26 GB/s is calculated. llama.cpp may leave 10-25% on the table (llm.asm comparison, 29 Nov), and idle threads spinning may distort the 2-vs-4-thread result.
+- **Whether in-RAM speed is at the hardware limit.** The 26 GB/s is calculated. llama.cpp may leave 10-25% on the table (llm.asm comparison, 29 Nov), and idle threads spinning may distort the 2-vs-4-thread result (3 against 4 threads showed no difference on 7 Dec).
 - **Unexplained:** model CPU time rises under the cap and again with the pool (510 to 774 to about 1,600 ms per token; spinning threads is a guess). The 12 GB pool control ran slower than the 4 GB run.
 - **The cause of the RAM corruption.** memtest86+ passed. 640 MB is excluded at boot as a workaround.
 - **SSD dropouts.** The NVMe power-state kernel parameter was never applied (needs approval).
@@ -169,13 +184,14 @@ The ceiling is not reachable: it needs the whole model in RAM, and V4 Flash is 8
 | # | Implement | Learn |
 |---|---|---|
 | 1 | **Done 6 Dec** (LOG.md): date fixed to 2026-11-26 in the template; P4 reworded (it was stuck repeating one phrase, so no token cap would have helped); default cap now 1,000 tokens. Was: **Fix the prompt set.** Pin the date in the template; raise the token cap until every prompt answers (P2 and P4 produce no answer today; P4 fails even at 1,000 tokens) | Whether runs on different days can be compared at all |
-| 2 | **Done 6 Dec, with a caveat** (LOG.md): text is identical on all 10 prompts for Linux and for the pool. Speeds were taken with the server's prompt cache still on, which cripples the pool after two prompts; clean numbers come from the `nf2` queue. Was: **All 10 prompts in the focus box** on three profiles: in RAM, 4 GB Linux, 4 GB pool. About an hour | Whether "same text" holds for the pool beyond P6 |
-| 3 | **Running since 6 Dec 19:41** (`tools/noise.sh nf2`, 11 suites, progress in `prof/suite/nf2-queue.txt`). The first queue was stopped after three suites. **Noise floor.** Baseline twice, any lossy variant three times, interleaved. Add a `-t 3` run to check for spinning threads | How big a difference has to be before it means anything |
+| 2 | **Done 6-7 Dec** (LOG.md): text is identical on all 10 prompts for Linux and for the pool; the pool is 1.5 to 1.9 times Linux in three back-to-back pairs. Was: **All 10 prompts in the focus box** on three profiles: in RAM, 4 GB Linux, 4 GB pool. About an hour | Whether "same text" holds for the pool beyond P6 |
+| 3 | **Done 7 Dec** (LOG.md, queue `nf2`, 15 suites): the same configuration moves 12-14% between runs and up to 47% over a night, so only back-to-back differences well above 15% count; margin 0.5 does not repeat; 3 threads equal 4. Was: **Noise floor.** Baseline twice, any lossy variant three times, interleaved. Add a `-t 3` run to check for spinning threads | How big a difference has to be before it means anything |
+| 3b | **Cool the SSD.** Read test and one pool suite with the fan on automatic and at full speed, temperatures logged; if the fan does not reach the drive, try airflow under the laptop. Needs sudo for fan control (commands given 6 Dec) | Whether the capped speeds are held down by a hot drive, and by how much |
 | 4 | **Quality measure for lossy changes.** Sakthi's bar (25 Nov): compare experts picked against the baseline, and "high level correctness ... is good enough". The review asks for more: KL and top-1 agreement under teacher forcing, with random-swap and drop-the-4th-expert controls. Which bar applies is an open decision | How to tell that a routing change hurt |
 | 5 | **Better eviction in the pool.** Recency + frequency first; llama.cpp's GPU expert cache (`--moe-cache-mib`) already has such a rule to imitate | How much `h` moves at 216 slots, and at 77 slots where the rule matters most |
 | 6 | **Pool-aware routing, the gentle way.** Bonus on in-pool experts, re-rank, never touch the top one or two picks. Deliverable: the speed-against-quality curve Sakthi asked for on 22 Nov, one point per setting (margins 0, 0.1, 0.25, 0.5, 1.0; only 0.1 and 0.5 have ever run) | The trade-off, seen directly |
 | 7 | **Overlap reads with compute.** First test the read-ahead guess on the pick logs; a wrong guess costs twice (a wasted read and possibly an evicted expert). Then build read-ahead, then run-ahead | Whether reads can hide behind compute; for 120b this drops `h*` at 2 tok/s from 74% to about 66% |
-| 8 | **Prompt processing at 4 GB.** Sakthi, 25 Nov: "will optimise that next". 28-37 s on Linux, about 15 s with the pool, 3 s in RAM. First tests: one batch instead of three, save the processed prompt prefix, keep the server running | Why each prompt batch behaves like a full pass over the file |
+| 8 | **Prompt processing at 4 GB.** Sakthi, 25 Nov: "will optimise that next". 33-43 s on Linux, 24-31 s with the pool, 7-8 s in RAM (suite means, 6-7 Dec, hot SSD). First tests: one batch instead of three, save the processed prompt prefix, keep the server running | Why each prompt batch behaves like a full pass over the file |
 | 9 | **Rent a 128 GB CPU machine for a few hours.** Record the reuse curve for 120b (757 slots: LRU below 40% kills 1 tok/s, 74% or above confirms 2 tok/s) and V4 Flash (1,090 slots: 42-50% for 1 tok/s, 79-87% for 2). Run V4 Flash in RAM on 6 threads. Needs a reuse-distance mode in `tools/replay.py` first | Whether the end goal stands. The review advises doing this before steps 5-7; see decisions |
 | 10 | **In-RAM checks:** thread sweep at 6, 8, 12 threads, and 2, 4, 6 threads at 4 GB. Measure real memory bandwidth. Extra baselines `--load-mode dio` and `--lazy-mode` | Whether hyperthreads help, whether 26 GB/s is the real ceiling, whether plain llama.cpp flags match the pool |
 | 11 | **Apply the NVMe power-state parameter** and check `dmesg` for resets after each suite | Whether the SSD dropouts stop |
@@ -187,7 +203,7 @@ The ceiling is not reachable: it needs the whole model in RAM, and V4 Flash is 8
 - **End-goal target:** keep 2 tok/s as the stretch, restate it as 1 tok/s, or take the fallback from 19 Nov: find the largest model that still reaches 1-2 tok/s.
 - **How to validate "10% memory".** 20b at 10% is 77 slots, less than one token's worth, so 20b cannot represent it. Options: 20b at a matched depth (about 400 slots), or only on the real model's trace.
 - **Which V4 Flash file.** Every V4 Flash number here assumes the 82.5 GB one.
-- **Sudo approvals asked and never answered:** installing `perf` and `bpftrace` (asked 22 and 25 Nov; mostly moot now the pool cut Linux time to 24 ms per token), the NVMe boot parameter (asked 22 Nov), mounting the "Second drive" partition.
+- **Sudo approvals asked and never answered:** installing `perf` and `bpftrace` (asked 22 and 25 Nov; mostly moot now the pool cut Linux time to 24 ms per token), the NVMe boot parameter (asked 22 Nov), mounting the "Second drive" partition. Fan control (`thinkpad_acpi fan_control=1`, then full speed) for the SSD cooling test: asked 6 Dec, commands given, not run.
 - **Storage for 120b.** The 63 GB file needs the 149.5 GB "Second drive" partition (contents not inspected). Sakthi offered to remove the partition; the advice was to leave partitions alone and reformat to ext4 later. Download is about 4.5 hours at the measured 4 MB/s.
 - **Focus box for 120b and V4 Flash.** The 2 cores / 4 GB box was decided for 20b only.
 - **Feasibility script.** Offered 26 Nov, not answered: the model above as `tools/` script taking a model config and a pick trace.

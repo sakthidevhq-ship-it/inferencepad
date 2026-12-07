@@ -616,3 +616,57 @@ In RAM is also slower than on 26 Nov with identical text: 7.62 against 8.71 tok/
 Restarted 19:41 as `tools/noise.sh nf2` with `--cache-ram 0`, the temperature log, and a wait before each suite until the SSD is at 48 C or has stopped cooling.
 Order: ram-1, linux-1, pool-1, m05-1, ram-2, pool-2, m05-2, linux-2, m05-3, ram-t3, pool-t3. Progress in `prof/suite/nf2-queue.txt`.
 The three `nf-*` suites above keep their numbers as the "prompt cache on" record; they are not part of the noise floor.
+
+## 2026-12-07: noise floor (queue `nf2`, 15 suites); capped speed drifts by up to 47% over the night; margin 0.5 does not repeat; 3 threads equal 4
+
+Queue `tools/noise.sh nf2`, 6 Dec 19:41 to 7 Dec 03:04 (11 suites), then four more suites with the same `run` function from a scratch script
+(`ram-3`, `linux-3`, then `pool-3`, `pool-t3b`) until 05:23. Focus box, prompt set 2, date pinned, 1,000-token cap, `--cache-ram 0`, AC power.
+Before each suite the queue waited until the SSD was at about 50 C.
+
+Conditions that changed during the queue:
+- Platform profile: `balanced` until 6 Dec 21:02:43, then `performance` (switched on the laptop, at the start of P10 of `nf2-linux-1`). So `ram-1` and `linux-1` are on `balanced`, everything else on `performance`.
+- Fan: automatic the whole night, 1,800-3,600 rpm (`prof/suite/nf2-fan.tsv`, every 10 s from 23:40: time, rpm, level, profile).
+
+All suites in time order (`tools/suitesum.py` for speed and text, `tools/nfsum.py` for the SSD and temperature columns). MB/s is SSD megabytes read during generation divided by generation seconds; SSD, CPU and MHz are means over the prompts (`temp.tsv`).
+
+| start | suite | tok/s | per prompt | prompt processing | SSD MB/token | MB/s | SSD C | CPU C | MHz | text against `nf2-ram-1` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 19:45 | `ram-1` | 7.43 | 7.00-7.64 | 7.8 s | 0 | | 58 | 84 | 3,038 | reference; identical to `nf-ram-1` |
+| 19:58 | `linux-1` | 0.79 | 0.62-1.10 | 43.4 s | 564 | 448 | 68 | 83 | 2,997 | identical, 10 of 10 |
+| 21:11 | `pool-1` | 1.16 | 0.92-1.54 | 30.8 s | 495 | 574 | 68 | 88 | 2,573 | identical, 10 of 10 |
+| 22:03 | `m05-1` | 1.36 | 1.14-1.62 | 39.3 s | 292 | 397 | 68 | 92 | 2,996 | differs, 10 of 10 |
+| 22:49 | `ram-2` | 7.14 | 5.44-8.22 | 8.3 s | 0 | | 57 | 87 | 2,985 | identical, 10 of 10 |
+| 23:01 | `pool-2` | 1.32 | 1.15-1.61 | 29.7 s | 495 | 654 | 68 | 86 | 2,633 | identical, 10 of 10 |
+| 23:47 | `m05-2` | 1.55 | 1.30-1.94 | 36.6 s | 276 | 429 | 68 | 94 | 3,252 | differs, 10 of 10; P2 cut off, no answer |
+| 00:30 | `linux-2` | 0.81 | 0.68-0.99 | 37.4 s | 563 | 459 | 68 | 88 | 3,119 | identical, 10 of 10 |
+| 01:40 | `m05-3` | 1.81 | 1.34-3.32 | 35.3 s | 237 | 430 | 68 | 84 | 3,294 | differs, 10 of 10; P4 cut off, no answer |
+| 02:19 | `ram-t3` (3 threads) | 7.79 | 7.43-8.00 | 7.8 s | 0 | | 56 | 99 | 3,201 | identical, 10 of 10 |
+| 02:28 | `pool-t3` (3 threads) | 1.60 | 1.49-2.04 | 26.3 s | 495 | 792 | 68 | 79 | 2,296 | identical, 10 of 10 |
+| 03:05 | `ram-3` | 8.01 | 7.70-8.19 | 7.1 s | 0 | | 54 | 99 | 3,520 | identical, 10 of 10 |
+| 03:13 | `linux-3` | 0.90 | 0.84-1.12 | 32.7 s | 566 | 511 | 68 | 79 | 3,339 | identical, 10 of 10 |
+| 04:15 | `pool-3` | 1.71 | 1.57-2.06 | 24.0 s | 495 | 846 | 68 | 83 | 2,882 | identical, 10 of 10 |
+| 04:49 | `pool-t3b` (3 threads) | 1.66 | 1.50-2.13 | 26.4 s | 496 | 821 | 68 | 80 | 2,324 | identical, 10 of 10 |
+
+What it shows:
+
+1. **Text.** Every lossless suite gives the same text as in RAM on all 10 prompts, on both profiles and on 3 or 4 threads. In RAM also matches the afternoon (`nf-ram-1`).
+2. **The same configuration does not repeat in speed.** In RAM 7.14 to 8.01 (12%). 4 GB Linux 0.79 to 0.90 (14%). 4 GB pool on 4 threads 1.16, 1.32, 1.71 (47%).
+   Every capped configuration got faster as the night went on; none got slower.
+3. **The SSD reads 67-68 C during 100% of the prompts in every capped suite**, slow or fast, while its throughput rose (Linux 448 -> 459 -> 511 MB/s; pool on 4 threads 574 -> 654 -> 846 MB/s).
+   Reading, not tested: the drive slows itself down to hold that temperature, so its speed is set by how fast heat leaves it, and a cooler room late at night lets it go faster.
+   Room temperature was not logged. The wait before each suite only helps the first seconds: the model load alone brings the drive back to 67 C.
+4. **Pool against plain Linux, pairs run back to back:** `linux-1` -> `pool-1` 1.47x; `pool-2` -> `linux-2` 1.63x; `linux-3` -> `pool-3` 1.90x. The pool wins in every pair by far more than the spread.
+   Prompt processing: 24-31 s with the pool against 33-43 s on Linux.
+5. **Cache-aware routing at margin 0.5 (on the Linux cache, no pool) does not repeat.** The three runs differ from in RAM and from each other on all 10 prompts
+   (2,821, 2,959 and 3,335 tokens). Two of the 30 answers were lost to a reasoning loop that ran to the 1,000-token cap: P2 in `m05-2`, P4 in `m05-3`
+   (P4 is the same "यात्रा पर हैं" loop that the baseline had before the prompt was reworded). The looping prompts run fast (1.94 and 3.32 tok/s) and inflate the suite figure.
+   Without them: 1.36, 1.41, 1.51 tok/s. Against the pool run just before each: 1.17x (`pool-1` -> `m05-1`), 1.07x (`pool-2` -> `m05-2`). It halves SSD reads per token
+   (237-292 MB against 564) but ends up about level with the lossless pool.
+6. **3 threads against 4, back to back:** in RAM 7.79 against 8.01 (`ram-t3` -> `ram-3`); pool 1.66 against 1.71 (`pool-3` -> `pool-t3b`). 3% in both, inside the spread.
+   The fourth thread adds nothing measurable. `pool-t3` at 02:28 looked 21-38% faster than `pool-1` and `pool-2`, but those ran 3.5 and 5 hours earlier; that was the drift of point 2.
+7. **In RAM follows the CPU clock:** 7.43 at 3,038 MHz, 7.14 at 2,985 MHz (three slow prompts: P1 6.60, P9 5.45, P10 6.61), 8.01 at 3,520 MHz.
+   On `performance` the CPU ran at 99 C in `ram-t3` and `ram-3`. Profile and time of night are mixed, so the profile's own effect is not known.
+
+Rules that follow (README): a difference only counts between suites run back to back, and it has to be well above 15%. Speeds from different days or different hours are not comparable.
+
+Not done: cooling the SSD (fan level needs sudo; asked 6 Dec), a room-temperature reading, the profile's own effect, scoring the margin-0.5 answers.

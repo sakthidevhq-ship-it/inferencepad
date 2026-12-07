@@ -1,0 +1,1 @@
+cap=4G cpus=0-3 threads=4 exe=./build/bin/llama-server load_s=28.620921281 max_tokens=1000 req_start_ns=178198476502526 req_end_ns=178399459453025 ssd_mb=80977 ssd_c=67-67 margin=0 pool=0 logging=light template=prompts/template-20b-2026-11-26.jinja prompts=prompts/set2.txt prompt=List the planets of the solar system in order from the Sun, one per line.

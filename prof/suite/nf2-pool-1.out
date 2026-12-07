@@ -1,0 +1,11 @@
+== nf2-pool-1 | cap 4G | cpus 0-3, 4 threads | margin 0 | pool 2800 | template prompts/template-20b-2026-11-26.jinja | load 31.749404482s
+   p1: prompt 84 tok 35.8s | gen 343 tok 303.1s 1.13 tok/s | finish=stop | SSD 156284 MB, 67-67 C
+   p2: prompt 103 tok 35.0s | gen 734 tok 793.7s 0.92 tok/s | finish=stop | SSD 368860 MB, 67-67 C
+   p3: prompt 88 tok 32.1s | gen 124 tok 99.5s 1.24 tok/s | finish=stop | SSD 67182 MB, 67-67 C
+   p4: prompt 89 tok 28.2s | gen 258 tok 166.5s 1.54 tok/s | finish=stop | SSD 100716 MB, 67-67 C
+   p5: prompt 84 tok 29.1s | gen 139 tok 100.7s 1.37 tok/s | finish=stop | SSD 71940 MB, 67-67 C
+   p6: prompt 85 tok 30.0s | gen 179 tok 133.6s 1.33 tok/s | finish=stop | SSD 89770 MB, 67-67 C
+   p7: prompt 85 tok 26.9s | gen 164 tok 119.0s 1.37 tok/s | finish=stop | SSD 79807 MB, 67-67 C
+   p8: prompt 83 tok 29.0s | gen 202 tok 153.4s 1.31 tok/s | finish=stop | SSD 107449 MB, 67-67 C
+   p9: prompt 99 tok 30.9s | gen 577 tok 478.0s 1.20 tok/s | finish=stop | SSD 290887 MB, 67-67 C
+   p10: prompt 121 tok 31.1s | gen 180 tok 153.5s 1.17 tok/s | finish=stop | SSD 103481 MB, 67-67 C

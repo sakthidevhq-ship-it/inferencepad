@@ -1,0 +1,1 @@
+cap=12G cpus=0-3 threads=3 exe=./build/bin/llama-server load_s=20.187216022 max_tokens=1000 req_start_ns=182949134659048 req_end_ns=182976929677156 ssd_mb=10 ssd_c=55-54 margin=0 pool=0 logging=light template=prompts/template-20b-2026-11-26.jinja prompts=prompts/set2.txt prompt=What is the capital of Australia, and which two larger cities is it often confused with?
